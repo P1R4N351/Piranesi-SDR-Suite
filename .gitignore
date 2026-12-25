@@ -1,0 +1,12 @@
+build/
+build-*/
+bench_ota0/build-*/
+sdkconfig
+sdkconfig.old
+managed_components/
+*.bin
+*.elf
+*.map
+*.log
+__pycache__/
+.DS_Store

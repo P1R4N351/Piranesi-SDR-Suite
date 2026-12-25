@@ -1,0 +1,9 @@
+# ESP-IDF Partition Table (32 MB flash, 6 MiB dual-OTA, preserved NVS/otadata/phy)
+# Name,   Type, SubType, Offset,  Size, Flags
+nvsfactory, data,   nvs,        ,     200K,
+nvs,        data,   nvs,        ,     840K,
+otadata,    data,   ota,        ,     0x2000,
+phy_init,   data,   phy,        ,     0x1000,
+ota_0,      app,    ota_0,      0x200000,     6M,
+ota_1,      app,    ota_1,      0x800000,     6M,
+assets,     data,   spiffs,     0xE00000,     16M,

@@ -1,0 +1,6 @@
+cmake_minimum_required(VERSION 3.22)
+set(ENV{IDF_COMPONENT_MANAGER} 0)
+set(SDKCONFIG_DEFAULTS "${CMAKE_CURRENT_LIST_DIR}/sdkconfig.defaults")
+include($ENV{IDF_PATH}/tools/cmake/project.cmake)
+set(PROJECT_VER "1.0.0")
+project(bench-ota0)
