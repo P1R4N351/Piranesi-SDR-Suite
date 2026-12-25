@@ -3,14 +3,31 @@ idf_component_register(SRCS "app_main.c" "sdr_runner.c"
                             "sdr_nr/nr_tables.c" "sdr_nr/nr_ssb.c"
                             "sdr_nr/nr_polar.c" "sdr_nr/nr_ldpc.c"
                             "sdr_nr/nr_pdcch_pdsch.c" "sdr_nr/nr_sib1.c"
+                            "droneid/droneid_tables.c" "droneid/droneid_phy.c"
+                            "shockburst/sb_tables.c" "shockburst/sb_phy.c"
+                            "ccsds/ccsds_tables.c" "ccsds/ccsds_phy.c"
+                            "dsn/dsn_rs.c" "dsn/dsn_phy.c"
                        INCLUDE_DIRS "." "lora24" "sdr_nr"
+                                    "droneid" "shockburst" "ccsds" "dsn"
                        REQUIRES esp_sdr sdr_os esp_timer heap freertos nvs_flash app_update esp_partition)
 
 set_source_files_properties(
     lora24/lora24_tables.c lora24/lora24_phy.c
     sdr_nr/nr_tables.c sdr_nr/nr_ssb.c sdr_nr/nr_polar.c
     sdr_nr/nr_ldpc.c sdr_nr/nr_pdcch_pdsch.c sdr_nr/nr_sib1.c
+    droneid/droneid_tables.c droneid/droneid_phy.c
+    shockburst/sb_tables.c shockburst/sb_phy.c
+    ccsds/ccsds_tables.c ccsds/ccsds_phy.c
+    dsn/dsn_rs.c dsn/dsn_phy.c
     PROPERTIES COMPILE_OPTIONS "-O2")
 
 set_source_files_properties(lora24/lora24_phy.c
                             PROPERTIES COMPILE_DEFINITIONS "LORA24_RX_ONLY=1")
+set_source_files_properties(droneid/droneid_phy.c
+                            PROPERTIES COMPILE_DEFINITIONS "DRONEID_RX_ONLY=1")
+set_source_files_properties(shockburst/sb_phy.c
+                            PROPERTIES COMPILE_DEFINITIONS "SB_RX_ONLY=1")
+set_source_files_properties(ccsds/ccsds_phy.c
+                            PROPERTIES COMPILE_DEFINITIONS "CCSDS_RX_ONLY=1")
+set_source_files_properties(dsn/dsn_rs.c dsn/dsn_phy.c
+                            PROPERTIES COMPILE_DEFINITIONS "DSN_RX_ONLY=1")
