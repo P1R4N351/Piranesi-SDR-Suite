@@ -2,7 +2,7 @@
   "schema": "piranesi.sdr-chronos/v1",
   "hardware": "ESP32-S3 (Seeed SenseCAP Watcher, bare internal 2.4 GHz PCB antenna, zero external SDR)",
   "environment": "6th-floor indoor workshop beneath rooftop cellular site",
-  "firmware": "Piranesi-SDR-Suite v6.0.0",
+  "firmware": "Piranesi-SDR-Suite v7.0.0",
   "rf_linearity_bringup_ablation": [
     {
       "seq": 15,
@@ -310,6 +310,15 @@
         "pci": 94,
         "ppb": -6493,
         "note": "NoAperture scan lock (dual_lock=0)"
+      },
+      {
+        "seq": 35,
+        "label": "B66 FDD 2132.5+2167.0 MHz (NoAperture dual_lock=1)",
+        "band": "B66",
+        "khz": 2132500,
+        "pci": 94,
+        "ppb": -6398,
+        "note": "Live dual_lock=1 34.5 MHz synthetic aperture (10/10 80 MS/s spans, fwhm 121.6 -> 20.1 m)"
       }
     ],
     "subsequent_lock_notes": [

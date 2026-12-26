@@ -19,6 +19,8 @@
 #define SDR_SPEC_MAX_PEAKS  6U
 #define SDR_LTE_MAX_CELLS   10U
 #define SDR_ZIG_MAX_PKTS    8U
+#define SDR_BLE_SD_MAX_PKTS 64U
+#define SDR_BLE_SD_MAX_HOPS 16U
 
 typedef struct {
 	uint8_t ch;
@@ -141,9 +143,9 @@ typedef struct {
 	int8_t ble_ch_db[NOBLE_NUM_CH];
 	uint16_t ble_ch_hits[NOBLE_NUM_CH];
 	uint8_t ble_pkt_n;
-	noble_pkt_t ble_pkts[12];
+	noble_pkt_t ble_pkts[SDR_BLE_SD_MAX_PKTS];
 	uint8_t ble_hop_n;
-	noble_hop_pair_t ble_hops[4];
+	noble_hop_pair_t ble_hops[SDR_BLE_SD_MAX_HOPS];
 	/* NoAperture 80 MS/s dual-carrier interferometer & 1D CLEAN super-resolution */
 	uint8_t ap_active;
 	uint16_t ap_span80_ok;
@@ -155,6 +157,10 @@ typedef struct {
 	int32_t ap_ppb;
 	int16_t ap_gain;
 	noradar_ap_result_t ap;
+	/* microSD lossless persistence metadata */
+	uint8_t sd_saved;
+	uint32_t sd_bytes;
+	char sd_file[48];
 	char reason[24];
 } sdr_run_result_t;
 
@@ -177,6 +183,7 @@ void sdr_run_spectrum(uint32_t f_start_mhz, uint32_t f_end_mhz, uint32_t step_mh
 		      int64_t deadline_us, sdr_run_result_t *res);
 void sdr_run_lte_chronos(int64_t deadline_us, sdr_run_result_t *res);
 void sdr_run_noradar(uint16_t band, int64_t deadline_us, sdr_run_result_t *res);
+int sdr_capture_raw_words(uint32_t mhz, uint32_t rate_msps, uint32_t *dst, size_t max_words);
 void sdr_format_result_json(const sdr_run_result_t *res, char *buf, int buf_len);
 
 #endif /* SDR_RUNNER_H_ */

@@ -1,4 +1,4 @@
-idf_component_register(SRCS "app_main.c" "sdr_runner.c"
+idf_component_register(SRCS "app_main.c" "sdr_runner.c" "sdr_sd.c"
                             "lora24/lora24_tables.c" "lora24/lora24_phy.c"
                             "sdr_nr/nr_tables.c" "sdr_nr/nr_ssb.c"
                             "sdr_nr/nr_polar.c" "sdr_nr/nr_ldpc.c"
@@ -12,7 +12,8 @@ idf_component_register(SRCS "app_main.c" "sdr_runner.c"
                             "noble/noble_phy.c"
                        INCLUDE_DIRS "." "lora24" "sdr_nr"
                                     "droneid" "shockburst" "ccsds" "dsn" "noradar" "no802154" "noble"
-                       REQUIRES esp_sdr sdr_os esp_timer heap freertos nvs_flash app_update esp_partition)
+                       REQUIRES esp_sdr sdr_os esp_timer heap freertos nvs_flash app_update esp_partition
+                                esp_driver_gpio esp_driver_spi esp_driver_i2c esp_driver_sdspi sdmmc fatfs esp_app_format)
 
 set_source_files_properties(
     lora24/lora24_tables.c lora24/lora24_phy.c

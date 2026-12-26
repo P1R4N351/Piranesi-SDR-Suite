@@ -279,6 +279,7 @@ typedef struct {
 typedef struct {
 	bool ok;
 	bool dual_lock;
+	bool xcoh_valid;
 	uint16_t pulses;
 	uint16_t nprb1;
 	uint16_t nprb2;

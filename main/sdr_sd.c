@@ -1,0 +1,516 @@
+/* SPDX-License-Identifier: AGPL-3.0-or-later */
+/* SenseCAP Watcher microSD card support for Piranesi-SDR-Suite v7.0.0.
+ * - Latch-before-dir TCA9555 power sequence preserves BSP_PWR_SYSTEM (bit 10).
+ * - Parks Himax WE2 CS (GPIO21) HIGH before SPI2_HOST init; pull-up on MISO (GPIO6).
+ * - Atomic tmp -> fflush/fsync/fclose -> rename for lossless JSON and NDJSON manifest.
+ * - Canary-verified SD app staging into the inactive OTA slot only. */
+#include "sdr_sd.h"
+#include "sdr_sd_model.h"
+
+#include <inttypes.h>
+#include <stdio.h>
+#include <string.h>
+
+#if defined(SDR_BOARD_WATCHER) && SDR_BOARD_WATCHER
+
+#include <dirent.h>
+#include <sys/stat.h>
+#include <unistd.h>
+
+#include "driver/gpio.h"
+#include "driver/i2c_master.h"
+#include "driver/sdspi_host.h"
+#include "driver/spi_common.h"
+#include "esp_app_desc.h"
+#include "esp_heap_caps.h"
+#include "esp_ota_ops.h"
+#include "esp_partition.h"
+#include "esp_vfs_fat.h"
+#include "freertos/FreeRTOS.h"
+#include "freertos/task.h"
+#include "sdmmc_cmd.h"
+
+#define W_I2C_SDA       GPIO_NUM_47
+#define W_I2C_SCL       GPIO_NUM_48
+#define W_SPI2_SCLK     GPIO_NUM_4
+#define W_SPI2_MOSI     GPIO_NUM_5
+#define W_SPI2_MISO     GPIO_NUM_6
+#define W_WE2_CS        GPIO_NUM_21
+#define W_SD_CS         GPIO_NUM_46
+
+static bool g_sd_mounted;
+static bool g_spi2_inited;
+static sdmmc_card_t *g_sd_card;
+
+static bool tca_read16(i2c_master_dev_handle_t dev, uint8_t reg, uint16_t *out)
+{
+	uint8_t rx[2] = { 0 };
+	if (i2c_master_transmit_receive(dev, &reg, 1u, rx, 2u, 200) != ESP_OK) return false;
+	*out = (uint16_t)rx[0] | (uint16_t)((uint16_t)rx[1] << 8);
+	return true;
+}
+
+static bool tca_write16(i2c_master_dev_handle_t dev, uint8_t reg, uint16_t val)
+{
+	uint8_t tx[3] = { reg, (uint8_t)(val & 0xFFu), (uint8_t)((val >> 8) & 0xFFu) };
+	return i2c_master_transmit(dev, tx, 3u, 200) == ESP_OK;
+}
+
+static bool watcher_power_sd_latch(bool *det_inserted)
+{
+	i2c_master_bus_config_t bcfg = {
+		.i2c_port = I2C_NUM_0,
+		.sda_io_num = W_I2C_SDA,
+		.scl_io_num = W_I2C_SCL,
+		.clk_source = I2C_CLK_SRC_DEFAULT,
+		.glitch_ignore_cnt = 7,
+		.flags = { .enable_internal_pullup = 1 },
+	};
+	i2c_master_bus_handle_t bus = NULL;
+	if (i2c_new_master_bus(&bcfg, &bus) != ESP_OK) return false;
+	i2c_device_config_t dcfg = {
+		.dev_addr_length = I2C_ADDR_BIT_LEN_7,
+		.device_address = SDR_TCA9555_ADDR,
+		.scl_speed_hz = 400000,
+	};
+	i2c_master_dev_handle_t dev = NULL;
+	bool ok = (i2c_master_bus_add_device(bus, &dcfg, &dev) == ESP_OK);
+	uint16_t cur_out = 0u, cur_dir = 0u, in_reg = 0xFFFFu;
+	uint16_t new_out = 0u, new_dir = 0u;
+	if (ok) ok = tca_read16(dev, SDR_TCA9555_REG_OUTPUT, &cur_out) &&
+		     tca_read16(dev, SDR_TCA9555_REG_DIR, &cur_dir);
+	if (ok) {
+		sdr_tca9555_latch_plan(cur_out, cur_dir, &new_out, &new_dir);
+		/* CRITICAL: write OUTPUT before DIR so BSP_PWR_SYSTEM never dips LOW. */
+		ok = tca_write16(dev, SDR_TCA9555_REG_OUTPUT, new_out) &&
+		     tca_write16(dev, SDR_TCA9555_REG_DIR, new_dir);
+	}
+	if (ok && tca_read16(dev, SDR_TCA9555_REG_INPUT, &in_reg) && det_inserted) {
+		*det_inserted = ((in_reg & SDR_EXP_BIT_SD_DET) == 0u);
+	}
+	if (dev) (void)i2c_master_bus_rm_device(dev);
+	(void)i2c_del_master_bus(bus);
+	return ok;
+}
+
+static bool ensure_dir(const char *path)
+{
+	struct stat st = { 0 };
+	if (stat(path, &st) == 0) return S_ISDIR(st.st_mode);
+	return mkdir(path, 0755) == 0;
+}
+
+static bool park_we2_and_init_spi2(void)
+{
+	gpio_config_t we2 = {
+		.pin_bit_mask = (1ULL << W_WE2_CS),
+		.mode = GPIO_MODE_OUTPUT,
+		.pull_up_en = GPIO_PULLUP_ENABLE,
+		.pull_down_en = GPIO_PULLDOWN_DISABLE,
+		.intr_type = GPIO_INTR_DISABLE,
+	};
+	if (gpio_config(&we2) != ESP_OK || gpio_set_level(W_WE2_CS, 1) != ESP_OK) return false;
+	(void)gpio_set_pull_mode(W_SPI2_MISO, GPIO_PULLUP_ONLY);
+	if (g_spi2_inited) return true;
+	spi_bus_config_t scfg = {
+		.mosi_io_num = W_SPI2_MOSI,
+		.miso_io_num = W_SPI2_MISO,
+		.sclk_io_num = W_SPI2_SCLK,
+		.quadwp_io_num = -1,
+		.quadhd_io_num = -1,
+		.max_transfer_sz = 4095,
+	};
+	if (spi_bus_initialize(SPI2_HOST, &scfg, SPI_DMA_CH_AUTO) != ESP_OK) return false;
+	g_spi2_inited = true;
+	return true;
+}
+
+bool sdr_sd_mount(void)
+{
+	if (g_sd_mounted) return true;
+	bool det = true;
+	const bool pwr_ok = watcher_power_sd_latch(&det);
+	if (!pwr_ok) {
+		printf("[SD] TCA9555 latch failed; skipping mount\n");
+		return false;
+	}
+	if (!det) {
+		printf("[SD] no card detected (DET high)\n");
+		return false;
+	}
+	if (!park_we2_and_init_spi2()) {
+		printf("[SD] SPI2 init failed\n");
+		return false;
+	}
+	sdmmc_host_t host = SDSPI_HOST_DEFAULT();
+	host.slot = SPI2_HOST;
+	host.max_freq_khz = 10000;
+	sdspi_device_config_t slot = SDSPI_DEVICE_CONFIG_DEFAULT();
+	slot.gpio_cs = W_SD_CS;
+	slot.host_id = SPI2_HOST;
+	esp_vfs_fat_sdmmc_mount_config_t mcfg = {
+		.format_if_mount_failed = false,
+		.max_files = 4,
+		.allocation_unit_size = 0,
+	};
+	esp_err_t err = ESP_FAIL;
+	for (int att = 0; att < 3 && err != ESP_OK; att++) {
+		if (att > 0) vTaskDelay(pdMS_TO_TICKS(300));
+		err = esp_vfs_fat_sdspi_mount(SDR_SD_MOUNT_POINT, &host, &slot, &mcfg, &g_sd_card);
+	}
+	if (err != ESP_OK) {
+		printf("[SD] mount failed: %s\n", esp_err_to_name(err));
+		return false;
+	}
+	g_sd_mounted = true;
+	(void)ensure_dir(SDR_SD_ROOT_DIR);
+	(void)ensure_dir(SDR_SD_DATA_DIR);
+	(void)ensure_dir(SDR_SD_APPS_DIR);
+	const uint64_t mb = ((uint64_t)g_sd_card->csd.capacity * g_sd_card->csd.sector_size) / (1024ULL * 1024ULL);
+	printf("[SD] mounted %llu MB at %s\n", (unsigned long long)mb, SDR_SD_MOUNT_POINT);
+	return true;
+}
+
+bool sdr_sd_is_mounted(void)
+{
+	return g_sd_mounted;
+}
+
+void sdr_sd_unmount(void)
+{
+	if (!g_sd_mounted) return;
+	(void)esp_vfs_fat_sdcard_unmount(SDR_SD_MOUNT_POINT, g_sd_card);
+	g_sd_card = NULL;
+	g_sd_mounted = false;
+	if (g_spi2_inited) {
+		(void)spi_bus_free(SPI2_HOST);
+		g_spi2_inited = false;
+	}
+}
+
+static void write_fnum(FILE *fp, float v, int prec)
+{
+	char b[24];
+	(void)sdr_json_finite_or_null(b, sizeof(b), v, prec);
+	(void)fputs(b, fp);
+}
+
+static void write_farr(FILE *fp, const float *arr, int n, int prec)
+{
+	(void)fputc('[', fp);
+	for (int i = 0; i < n; i++) {
+		if (i > 0) (void)fputc(',', fp);
+		write_fnum(fp, arr[i], prec);
+	}
+	(void)fputc(']', fp);
+}
+
+static void write_ble_section(FILE *fp, const sdr_run_result_t *res)
+{
+	fprintf(fp, ",\"ble\":{\"c80\":%u,\"sp\":%u,\"c40\":%u,\"m1\":%" PRIu32
+		",\"m2\":%" PRIu32 ",\"dh\":%" PRIu32 ",\"adv\":%" PRIu32
+		",\"aux\":%" PRIu32 ",\"g\":%d,\"db_logical_0_39\":[",
+		(unsigned)res->ble_c80, (unsigned)res->ble_span80_ok, (unsigned)res->ble_c40,
+		res->ble_crc1m, res->ble_crc2m, res->ble_dhop, res->ble_adv, res->ble_aux,
+		(int)res->ble_gain);
+	for (uint32_t i = 0u; i < NOBLE_NUM_CH; i++) {
+		fprintf(fp, "%s%d", i ? "," : "", (int)res->ble_ch_db[i]);
+	}
+	(void)fputs("],\"hits_logical_0_39\":[", fp);
+	for (uint32_t i = 0u; i < NOBLE_NUM_CH; i++) {
+		fprintf(fp, "%s%u", i ? "," : "", (unsigned)res->ble_ch_hits[i]);
+	}
+	(void)fputs("],\"pkts\":[", fp);
+	for (uint8_t i = 0u; i < res->ble_pkt_n; i++) {
+		const noble_pkt_t *p = &res->ble_pkts[i];
+		fprintf(fp, "%s{\"rf\":%u,\"ch\":%u,\"phy\":%u,\"type\":%u,\"len\":%u,\"t_us\":",
+			i ? "," : "", (unsigned)p->rf_mhz, (unsigned)p->ble_ch,
+			(unsigned)p->phy, (unsigned)p->pdu_type, (unsigned)p->pdu_len);
+		write_fnum(fp, p->t_us, 1);
+		(void)fputs(",\"snr\":", fp); write_fnum(fp, p->snr_db, 1);
+		(void)fputs(",\"cfo_hz\":", fp); write_fnum(fp, p->cfo_hz, 0);
+		(void)fputs(",\"cfo_ppm\":", fp); write_fnum(fp, p->cfo_ppm, 2);
+		(void)fputs(",\"h\":", fp); write_fnum(fp, p->mod_h, 3);
+		(void)fputc('}', fp);
+	}
+	(void)fputs("],\"hops\":[", fp);
+	for (uint8_t i = 0u; i < res->ble_hop_n; i++) {
+		const noble_hop_pair_t *h = &res->ble_hops[i];
+		fprintf(fp, "%s{\"a\":%u,\"b\":%u,\"phy\":%u,\"len\":%u,\"dt_us\":",
+			i ? "," : "", (unsigned)h->ch_a, (unsigned)h->ch_b,
+			(unsigned)h->phy, (unsigned)h->pdu_len);
+		write_fnum(fp, h->dt_us, 1);
+		(void)fputs(",\"cfo_ppm\":", fp); write_fnum(fp, h->cfo_ppm, 2);
+		(void)fputs(",\"h\":", fp); write_fnum(fp, h->mod_h, 3);
+		(void)fputc('}', fp);
+	}
+	(void)fputs("]}", fp);
+}
+
+static void write_ap_section(FILE *fp, const sdr_run_result_t *res)
+{
+	const noradar_ap_result_t *a = &res->ap;
+	fprintf(fp, ",\"ap\":{\"f1\":%ld,\"f2\":%ld,\"p1\":%d,\"p2\":%d,\"ppb\":%ld,"
+		"\"g\":%d,\"sp_ok\":%u,\"sp_try\":%u,\"M\":%u,\"dual\":%s,\"xcoh_valid\":%s,\"dR\":",
+		(long)res->ap_f1_khz, (long)res->ap_f2_khz, (int)res->ap_pci1,
+		(int)res->ap_pci2, (long)res->ap_ppb, (int)res->ap_gain,
+		(unsigned)res->ap_span80_ok, (unsigned)res->ap_span80_try, (unsigned)a->pulses,
+		a->dual_lock ? "true" : "false", a->xcoh_valid ? "true" : "false");
+	write_fnum(fp, a->range_res_m, 4);
+	(void)fputs(",\"snr1\":", fp); write_fnum(fp, a->snr1_db, 2);
+	(void)fputs(",\"snr2\":", fp); write_fnum(fp, a->snr2_db, 2);
+	(void)fputs(",\"coh1\":", fp); write_fnum(fp, a->coh1_db, 2);
+	(void)fputs(",\"coh2\":", fp); write_fnum(fp, a->coh2_db, 2);
+	(void)fputs(",\"xcoh\":", fp); write_fnum(fp, a->xcoh_db, 2);
+	(void)fputs(",\"dt_ns\":", fp); write_fnum(fp, a->sync_dt_ns, 2);
+	(void)fputs(",\"dppb\":", fp); write_fnum(fp, a->delta_ppb, 2);
+	(void)fputs(",\"fwhm_s\":", fp); write_fnum(fp, a->fwhm_single_m, 2);
+	(void)fputs(",\"fwhm_c\":", fp); write_fnum(fp, a->fwhm_clean_m, 2);
+	(void)fputs(",\"dirty_db\":", fp); write_farr(fp, a->dirty_db, NORADAR_AP_TAPS, 2);
+	(void)fputs(",\"clean_db\":", fp); write_farr(fp, a->clean_db, NORADAR_AP_TAPS, 2);
+	(void)fputs(",\"peaks\":[", fp);
+	for (uint8_t i = 0u; i < a->n_peaks; i++) {
+		(void)fputs(i ? ",[" : "[", fp);
+		write_fnum(fp, a->peaks[i].range_m, 2);
+		(void)fputc(',', fp);
+		write_fnum(fp, a->peaks[i].rel_db, 2);
+		(void)fputc(']', fp);
+	}
+	(void)fputs("]}", fp);
+}
+
+static void write_radar_section(FILE *fp, const sdr_run_result_t *res)
+{
+	const noradar_result_t *r = &res->radar;
+	fprintf(fp, ",\"radar\":{\"khz\":%ld,\"pci\":%d,\"tdd\":%u,\"prb\":%u,\"p\":%u,"
+		"\"ppb\":%ld,\"g\":%d,\"M\":%u,\"prf\":",
+		(long)res->radar_khz, (int)res->radar_pci, (unsigned)res->radar_tdd,
+		(unsigned)r->nprb, (unsigned)r->ports, (long)res->radar_ppb,
+		(int)res->radar_gain, (unsigned)r->pulses);
+	write_fnum(fp, r->prf_hz, 1);
+	(void)fputs(",\"snr\":", fp); write_fnum(fp, r->direct_snr_db, 2);
+	(void)fputs(",\"coh\":", fp); write_fnum(fp, r->coherence_db, 2);
+	(void)fputs(",\"sup\":", fp); write_fnum(fp, r->clutter_supp_db, 2);
+	(void)fputs(",\"tau\":", fp); write_fnum(fp, r->tau_rms_ns, 2);
+	(void)fputs(",\"mimo\":", fp); write_farr(fp, r->mimo_db, 4, 2);
+	(void)fputs(",\"pdp_p0_db\":", fp); write_farr(fp, r->pdp_p0_db, NORADAR_PDP_TAPS, 2);
+	(void)fputs(",\"pdp_p1_db\":", fp); write_farr(fp, r->pdp_p1_db, NORADAR_PDP_TAPS, 2);
+	(void)fputs(",\"peaks\":[", fp);
+	for (uint8_t i = 0u; i < r->n_peaks; i++) {
+		(void)fputs(i ? ",[" : "[", fp);
+		write_fnum(fp, r->peaks[i].range_m, 2);
+		(void)fputc(',', fp);
+		write_fnum(fp, r->peaks[i].doppler_hz, 2);
+		(void)fputc(',', fp);
+		write_fnum(fp, r->peaks[i].snr_db, 2);
+		(void)fputc(']', fp);
+	}
+	(void)fputs("]}", fp);
+}
+
+static void write_other_section(FILE *fp, const sdr_run_result_t *res)
+{
+	if (res->chronos_active) {
+		fprintf(fp, ",\"chronos\":{\"pts\":%u,\"n\":%u,\"mean_ppb\":%" PRId32 ",\"cells\":[",
+			(unsigned)res->lte_pts, (unsigned)res->lte_n, res->chronos_mean_ppb);
+		for (uint8_t i = 0u; i < res->lte_n; i++) {
+			const sdr_lte_entry_t *e = &res->lte_cells[i];
+			fprintf(fp, "%s[%ld,%d,%u,%u,%u,%d,", i ? "," : "", (long)e->khz,
+				(int)e->pci, (unsigned)e->tdd, (unsigned)e->nprb,
+				(unsigned)e->ports, (int)e->sfn);
+			write_fnum(fp, e->snr_db, 2);
+			fprintf(fp, ",%ld]", (long)e->ppb);
+		}
+		(void)fputs("]}", fp);
+	} else if (res->spec_n > 0u) {
+		fprintf(fp, ",\"spec\":{\"f0\":%u,\"step\":%u,\"n\":%u,\"locked\":%u,\"q\":[",
+			(unsigned)res->spec_f0, (unsigned)res->spec_step,
+			(unsigned)res->spec_n, (unsigned)res->spec_locked);
+		for (uint16_t i = 0u; i < res->spec_n; i++) {
+			fprintf(fp, "%s%u", i ? "," : "", (unsigned)res->spec_q[i]);
+		}
+		(void)fputs("]}", fp);
+	} else if (res->zig_active) {
+		fprintf(fp, ",\"zigbee\":{\"c40\":%u,\"c16\":%u,\"sfd\":%" PRIu32
+			",\"crc\":%" PRIu32 "}",
+			(unsigned)res->zig_c40, (unsigned)res->zig_c16, res->zig_sfd, res->zig_crc);
+	} else {
+		fprintf(fp, ",\"nr_pts\":%" PRIu32 ",\"nr_cells\":%" PRIu32
+			",\"xtal_ppb\":%" PRId32 ",\"dsn_hits\":%" PRIu32,
+			res->nr_pts, res->nr_cells, res->xtal_ppb, res->dsn_hits);
+	}
+}
+
+static const char *pick_run_tag(const sdr_run_result_t *res)
+{
+	if (res->ble_active) return "ble";
+	if (res->ap_active) return "ap80";
+	if (res->radar_active) return "radar";
+	if (res->chronos_active) return "chronos";
+	if (res->zig_active) return "802154";
+	if (res->spec_n > 0u) return "spec";
+	return sdr_mode_name(res->mode);
+}
+
+bool sdr_sd_save_run(const sdr_run_result_t *res, const char *app_name,
+		     uint32_t *out_bytes, char *out_file, size_t out_file_cap)
+{
+	if (!g_sd_mounted || !res) return false;
+	const char *tag = pick_run_tag(res);
+	char fname[48];
+	char tmp_path[64];
+	char dst_path[96];
+	(void)snprintf(fname, sizeof(fname), "seq_%05" PRIu32 "_%s.json", res->seq, tag);
+	(void)snprintf(tmp_path, sizeof(tmp_path), "%s/_write.tmp", SDR_SD_DATA_DIR);
+	(void)snprintf(dst_path, sizeof(dst_path), "%s/%s", SDR_SD_DATA_DIR, fname);
+	FILE *fp = fopen(tmp_path, "wb");
+	if (!fp) return false;
+	fprintf(fp, "{\"v\":\"7.0.0\",\"app\":\"%s\",\"seq\":%" PRIu32
+		",\"mode\":\"%s\",\"band\":%u,\"ok\":%s,\"elapsed_ms\":%" PRIu32
+		",\"reason\":\"%s\"",
+		app_name ? app_name : "piranesi-sdr", res->seq, sdr_mode_name(res->mode),
+		(unsigned)res->band, res->ok ? "true" : "false", res->elapsed_ms, res->reason);
+	if (res->ble_active) write_ble_section(fp, res);
+	else if (res->ap_active) write_ap_section(fp, res);
+	else if (res->radar_active) write_radar_section(fp, res);
+	else write_other_section(fp, res);
+	(void)fputs("}\n", fp);
+	const long sz = ftell(fp);
+	bool ok = (fflush(fp) == 0 && fsync(fileno(fp)) == 0);
+	if (fclose(fp) != 0) ok = false;
+	if (!ok || sz <= 0) { (void)unlink(tmp_path); return false; }
+	(void)unlink(dst_path);
+	if (rename(tmp_path, dst_path) != 0) { (void)unlink(tmp_path); return false; }
+	FILE *mf = fopen(SDR_SD_MANIFEST, "ab");
+	if (mf) {
+		fprintf(mf, "{\"seq\":%" PRIu32 ",\"app\":\"%s\",\"file\":\"%s\",\"bytes\":%ld,\"ms\":%" PRIu32 "}\n",
+			res->seq, app_name ? app_name : "piranesi-sdr", fname, sz, res->elapsed_ms);
+		(void)fflush(mf);
+		(void)fsync(fileno(mf));
+		(void)fclose(mf);
+	}
+	if (out_bytes) *out_bytes = (uint32_t)sz;
+	if (out_file && out_file_cap > 0u) (void)snprintf(out_file, out_file_cap, "%s", fname);
+	printf("[SD] saved %s (%ld B)\n", dst_path, sz);
+	return true;
+}
+
+bool sdr_sd_save_raw_iq(uint32_t mhz, uint32_t rate_msps, const uint32_t *words,
+			size_t n_words, char *out_file, size_t out_file_cap)
+{
+	if (!g_sd_mounted || !words || n_words == 0u) return false;
+	char fname[48], path[96];
+	(void)snprintf(fname, sizeof(fname), "iq_%" PRIu32 "m_%" PRIu32 "msps.iq32", mhz, rate_msps);
+	(void)snprintf(path, sizeof(path), "%s/%s", SDR_SD_DATA_DIR, fname);
+	FILE *fp = fopen(path, "wb");
+	if (!fp) return false;
+	const size_t wr = fwrite(words, sizeof(uint32_t), n_words, fp);
+	const bool ok = (wr == n_words && fflush(fp) == 0 && fsync(fileno(fp)) == 0);
+	(void)fclose(fp);
+	if (ok && out_file && out_file_cap > 0u) (void)snprintf(out_file, out_file_cap, "%s", fname);
+	return ok;
+}
+
+void sdr_sd_list_apps(void)
+{
+	if (!g_sd_mounted) { printf("[SD] not mounted\n"); return; }
+	DIR *dir = opendir(SDR_SD_APPS_DIR);
+	if (!dir) { printf("[SD] no apps dir\n"); return; }
+	int count = 0;
+	for (struct dirent *de = readdir(dir); de && count < 32; de = readdir(dir)) {
+		if (!sdr_sd_valid_app_name(de->d_name)) continue;
+		char path[300];
+		struct stat st = { 0 };
+		const int w = snprintf(path, sizeof(path), "%s/%s", SDR_SD_APPS_DIR, de->d_name);
+		if (w > 0 && (size_t)w < sizeof(path) && stat(path, &st) == 0) {
+			printf("  %s (%ld B)\n", de->d_name, (long)st.st_size);
+			count++;
+		}
+	}
+	(void)closedir(dir);
+}
+
+static bool sd_check_app_allowed(const char *proj)
+{
+	return strcmp(proj, "piranesi-sdr") == 0 ||
+	       strcmp(proj, "piranesi-ble") == 0 ||
+	       strcmp(proj, "piranesi-radar") == 0;
+}
+
+bool sdr_sd_stage_app(const char *filename, char *err, size_t err_cap)
+{
+	if (!g_sd_mounted || !sdr_sd_valid_app_name(filename)) {
+		if (err && err_cap) (void)snprintf(err, err_cap, "bad_app_or_unmounted");
+		return false;
+	}
+	const esp_partition_t *run = esp_ota_get_running_partition();
+	const esp_partition_t *dst = esp_ota_get_next_update_partition(run);
+	if (!dst || dst == run) {
+		if (err && err_cap) (void)snprintf(err, err_cap, "no_inactive_slot");
+		return false;
+	}
+	char path[96];
+	struct stat st = { 0 };
+	(void)snprintf(path, sizeof(path), "%s/%s", SDR_SD_APPS_DIR, filename);
+	if (stat(path, &st) != 0 || st.st_size < 65536 || (uint32_t)st.st_size > dst->size) {
+		if (err && err_cap) (void)snprintf(err, err_cap, "bad_app_size");
+		return false;
+	}
+	uint8_t *buf = (uint8_t *)heap_caps_malloc(4096u, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+	FILE *fp = fopen(path, "rb");
+	if (!buf || !fp) { free(buf); if (fp) fclose(fp); return false; }
+	esp_ota_handle_t oh = 0;
+	if (esp_ota_begin(dst, OTA_WITH_SEQUENTIAL_WRITES, &oh) != ESP_OK) {
+		fclose(fp); free(buf); return false;
+	}
+	sdr_canary_scan_t scan;
+	sdr_canary_init(&scan);
+	bool ok = true;
+	for (uint32_t i = 0u; i < 2048u; i++) {
+		const size_t n = fread(buf, 1u, 4096u, fp);
+		if (n == 0u) break;
+		(void)sdr_canary_feed(&scan, buf, n);
+		if (esp_ota_write(oh, buf, n) != ESP_OK) { ok = false; break; }
+	}
+	fclose(fp); free(buf);
+	esp_app_desc_t desc = { 0 };
+	if (!ok || !scan.found) {
+		(void)esp_ota_abort(oh);
+		if (err && err_cap) (void)snprintf(err, err_cap, !scan.found ? "missing_canary" : "ota_write_failed");
+		return false;
+	}
+	if (esp_ota_end(oh) != ESP_OK ||
+	    esp_ota_get_partition_description(dst, &desc) != ESP_OK ||
+	    !sd_check_app_allowed(desc.project_name)) {
+		if (err && err_cap) (void)snprintf(err, err_cap, "ota_verify_failed");
+		return false;
+	}
+	return true;
+}
+
+#else /* !SDR_BOARD_WATCHER */
+
+bool sdr_sd_mount(void) { return false; }
+bool sdr_sd_is_mounted(void) { return false; }
+void sdr_sd_unmount(void) {}
+bool sdr_sd_save_run(const sdr_run_result_t *res, const char *app_name,
+		     uint32_t *out_bytes, char *out_file, size_t out_file_cap)
+{
+	(void)res; (void)app_name; (void)out_bytes; (void)out_file; (void)out_file_cap;
+	return false;
+}
+bool sdr_sd_save_raw_iq(uint32_t mhz, uint32_t rate_msps, const uint32_t *words,
+			size_t n_words, char *out_file, size_t out_file_cap)
+{
+	(void)mhz; (void)rate_msps; (void)words; (void)n_words; (void)out_file; (void)out_file_cap;
+	return false;
+}
+bool sdr_sd_stage_app(const char *filename, char *err, size_t err_cap)
+{
+	(void)filename;
+	if (err && err_cap) (void)snprintf(err, err_cap, "no_sd_board");
+	return false;
+}
+void sdr_sd_list_apps(void) {}
+
+#endif /* SDR_BOARD_WATCHER */

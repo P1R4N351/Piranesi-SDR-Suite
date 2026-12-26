@@ -2,7 +2,7 @@
   "schema": "piranesi.sdr-noble/v1",
   "hardware": "ESP32-S3 (Seeed SenseCAP Watcher, bare internal 2.4 GHz PCB antenna, zero external SDR)",
   "environment": "6th-floor indoor workshop beneath rooftop cellular site",
-  "firmware": "Piranesi-SDR-Suite v6.0.0",
+  "firmware": "Piranesi-SDR-Suite v7.0.0",
   "standalone_release": "P1R4N351/NoBLE v1.0.0",
   "dsp_architecture": {
     "standard": "Bluetooth Core 5.4 LE (BLE 1M, BLE 2M, Extended Adv, blind GFSK data-hop)",
@@ -427,15 +427,219 @@
         }
       ],
       "note": "40 MS/s dual-LO hop-pair sweep: 24 CRC-24 BLE 1M packets + live intra-capture 24.0 MHz Ch 37 -> Ch 38 hop-pair (625 us, -2.5 ppm, h=0.43; zero LO retuning, zero MAC/payload). Ch 14..21 report -96 dBFS as the unvisited gap between f_LO=2414 and 2468 MHz."
+    },
+    {
+      "seq": 34,
+      "app": "piranesi-ble.bin (loaded from SD vault)",
+      "mode": "lora24_lora",
+      "band": 41,
+      "elapsed_ms": 75086,
+      "sd_file": "seq_00034_ble.json",
+      "sd_bytes": 1394,
+      "sd_sha256": "0e99a7abc67850cbde9770a513e62c968e956e5464ee73a7b8debad61853d758",
+      "c80_captures": 65,
+      "c80_spans_ok": 65,
+      "c80_span_success_pct": 100.0,
+      "c40_captures": 101,
+      "ble_1m_crc24": 8,
+      "ble_2m_crc24": 0,
+      "blind_data_hops": 0,
+      "adv_pkts": 8,
+      "aux_pkts": 0,
+      "gain": 52,
+      "db_logical_0_39": [
+        -36,
+        -37,
+        -36,
+        -35,
+        -36,
+        -35,
+        -34,
+        -35,
+        -38,
+        -40,
+        -35,
+        -36,
+        -34,
+        -33,
+        -31,
+        -31,
+        -31,
+        -31,
+        -33,
+        -34,
+        -36,
+        -35,
+        -39,
+        -39,
+        -38,
+        -36,
+        -32,
+        -30,
+        -31,
+        -31,
+        -33,
+        -35,
+        -37,
+        -36,
+        -41,
+        -41,
+        -40,
+        -37,
+        -35,
+        -38
+      ],
+      "hits_logical_0_39": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        2,
+        6,
+        0
+      ],
+      "sampled_pkts": [
+        {
+          "ch": 38,
+          "rf_mhz": 2426,
+          "phy": 1,
+          "pdu_type": 6,
+          "pdu_len": 24,
+          "t_us": 153.5,
+          "snr_db": 23.8,
+          "cfo_hz": -12896,
+          "cfo_ppm": -5.32,
+          "mod_h": 0.445
+        },
+        {
+          "ch": 37,
+          "rf_mhz": 2402,
+          "phy": 1,
+          "pdu_type": 0,
+          "pdu_len": 32,
+          "t_us": 143.2,
+          "snr_db": 45.5,
+          "cfo_hz": -75717,
+          "cfo_ppm": -31.52,
+          "mod_h": 0.354
+        },
+        {
+          "ch": 37,
+          "rf_mhz": 2402,
+          "phy": 1,
+          "pdu_type": 0,
+          "pdu_len": 32,
+          "t_us": 758.5,
+          "snr_db": 30.9,
+          "cfo_hz": -81931,
+          "cfo_ppm": -34.11,
+          "mod_h": 0.409
+        },
+        {
+          "ch": 38,
+          "rf_mhz": 2426,
+          "phy": 1,
+          "pdu_type": 2,
+          "pdu_len": 37,
+          "t_us": 674.8,
+          "snr_db": 18.6,
+          "cfo_hz": -18371,
+          "cfo_ppm": -7.57,
+          "mod_h": 0.424
+        },
+        {
+          "ch": 38,
+          "rf_mhz": 2426,
+          "phy": 1,
+          "pdu_type": 0,
+          "pdu_len": 34,
+          "t_us": 814.2,
+          "snr_db": 24.3,
+          "cfo_hz": -19903,
+          "cfo_ppm": -8.2,
+          "mod_h": 0.451
+        },
+        {
+          "ch": 38,
+          "rf_mhz": 2426,
+          "phy": 1,
+          "pdu_type": 0,
+          "pdu_len": 32,
+          "t_us": 363.2,
+          "snr_db": 40.0,
+          "cfo_hz": -82247,
+          "cfo_ppm": -33.9,
+          "mod_h": 0.418
+        },
+        {
+          "ch": 38,
+          "rf_mhz": 2426,
+          "phy": 1,
+          "pdu_type": 3,
+          "pdu_len": 12,
+          "t_us": 823.0,
+          "snr_db": 16.2,
+          "cfo_hz": -946,
+          "cfo_ppm": -0.39,
+          "mod_h": 0.417
+        },
+        {
+          "ch": 38,
+          "rf_mhz": 2426,
+          "phy": 1,
+          "pdu_type": 3,
+          "pdu_len": 12,
+          "t_us": 720.5,
+          "snr_db": 15.0,
+          "cfo_hz": 6838,
+          "cfo_ppm": 2.82,
+          "mod_h": 0.371
+        }
+      ],
+      "hop_pairs": [],
+      "note": "Lossless SD capture from piranesi-ble.bin loaded out of /sdcard/piranesi/apps/ without rebooting host VUI: 1,394 B (>1,024 B NVS ceiling), 65/65 live 80 MS/s 3-bank spans (100.0%), 101 40 MS/s captures, 8 CRC-24 BLE 1M packets (Ch 37: 2, Ch 38: 6), and a 3-packet len=32 crystal cluster (-31.52 / -34.11 / -33.90 ppm across 2402 and 2426 MHz at 30.9-45.5 dB SNR). Zero MAC/AA/payload."
     }
   ],
   "totals": {
-    "ble_1m_crc24": 45,
+    "ble_1m_crc24": 53,
     "ble_2m_crc24": 0,
     "blind_data_hops": 2,
     "hop_pairs_24mhz": 1,
-    "c80_spans_ok": "79/79",
-    "c40_captures": 351
+    "c80_spans_ok": "144/144",
+    "c40_captures": 452
   },
   "rf_ordered_channels": [
     {
@@ -445,8 +649,10 @@
       "seq32_dbfs": -38,
       "seq31_hits": 3,
       "seq32_hits": 13,
-      "combined_hits": 16,
-      "is_adv": true
+      "combined_hits": 18,
+      "is_adv": true,
+      "seq34_dbfs": -37,
+      "seq34_hits": 2
     },
     {
       "rf_mhz": 2404,
@@ -456,7 +662,9 @@
       "seq31_hits": 0,
       "seq32_hits": 0,
       "combined_hits": 0,
-      "is_adv": false
+      "is_adv": false,
+      "seq34_dbfs": -36,
+      "seq34_hits": 0
     },
     {
       "rf_mhz": 2406,
@@ -466,7 +674,9 @@
       "seq31_hits": 0,
       "seq32_hits": 0,
       "combined_hits": 0,
-      "is_adv": false
+      "is_adv": false,
+      "seq34_dbfs": -37,
+      "seq34_hits": 0
     },
     {
       "rf_mhz": 2408,
@@ -476,7 +686,9 @@
       "seq31_hits": 0,
       "seq32_hits": 0,
       "combined_hits": 0,
-      "is_adv": false
+      "is_adv": false,
+      "seq34_dbfs": -36,
+      "seq34_hits": 0
     },
     {
       "rf_mhz": 2410,
@@ -486,7 +698,9 @@
       "seq31_hits": 0,
       "seq32_hits": 0,
       "combined_hits": 0,
-      "is_adv": false
+      "is_adv": false,
+      "seq34_dbfs": -35,
+      "seq34_hits": 0
     },
     {
       "rf_mhz": 2412,
@@ -496,7 +710,9 @@
       "seq31_hits": 0,
       "seq32_hits": 0,
       "combined_hits": 0,
-      "is_adv": false
+      "is_adv": false,
+      "seq34_dbfs": -36,
+      "seq34_hits": 0
     },
     {
       "rf_mhz": 2414,
@@ -506,7 +722,9 @@
       "seq31_hits": 0,
       "seq32_hits": 0,
       "combined_hits": 0,
-      "is_adv": false
+      "is_adv": false,
+      "seq34_dbfs": -35,
+      "seq34_hits": 0
     },
     {
       "rf_mhz": 2416,
@@ -516,7 +734,9 @@
       "seq31_hits": 1,
       "seq32_hits": 0,
       "combined_hits": 1,
-      "is_adv": false
+      "is_adv": false,
+      "seq34_dbfs": -34,
+      "seq34_hits": 0
     },
     {
       "rf_mhz": 2418,
@@ -526,7 +746,9 @@
       "seq31_hits": 0,
       "seq32_hits": 0,
       "combined_hits": 0,
-      "is_adv": false
+      "is_adv": false,
+      "seq34_dbfs": -35,
+      "seq34_hits": 0
     },
     {
       "rf_mhz": 2420,
@@ -536,7 +758,9 @@
       "seq31_hits": 0,
       "seq32_hits": 0,
       "combined_hits": 0,
-      "is_adv": false
+      "is_adv": false,
+      "seq34_dbfs": -38,
+      "seq34_hits": 0
     },
     {
       "rf_mhz": 2422,
@@ -546,7 +770,9 @@
       "seq31_hits": 0,
       "seq32_hits": 0,
       "combined_hits": 0,
-      "is_adv": false
+      "is_adv": false,
+      "seq34_dbfs": -40,
+      "seq34_hits": 0
     },
     {
       "rf_mhz": 2424,
@@ -556,7 +782,9 @@
       "seq31_hits": 0,
       "seq32_hits": 0,
       "combined_hits": 0,
-      "is_adv": false
+      "is_adv": false,
+      "seq34_dbfs": -35,
+      "seq34_hits": 0
     },
     {
       "rf_mhz": 2426,
@@ -565,8 +793,10 @@
       "seq32_dbfs": -38,
       "seq31_hits": 8,
       "seq32_hits": 8,
-      "combined_hits": 16,
-      "is_adv": true
+      "combined_hits": 22,
+      "is_adv": true,
+      "seq34_dbfs": -35,
+      "seq34_hits": 6
     },
     {
       "rf_mhz": 2428,
@@ -576,7 +806,9 @@
       "seq31_hits": 0,
       "seq32_hits": 0,
       "combined_hits": 0,
-      "is_adv": false
+      "is_adv": false,
+      "seq34_dbfs": -36,
+      "seq34_hits": 0
     },
     {
       "rf_mhz": 2430,
@@ -586,7 +818,9 @@
       "seq31_hits": 0,
       "seq32_hits": 0,
       "combined_hits": 0,
-      "is_adv": false
+      "is_adv": false,
+      "seq34_dbfs": -34,
+      "seq34_hits": 0
     },
     {
       "rf_mhz": 2432,
@@ -596,7 +830,9 @@
       "seq31_hits": 0,
       "seq32_hits": 0,
       "combined_hits": 0,
-      "is_adv": false
+      "is_adv": false,
+      "seq34_dbfs": -33,
+      "seq34_hits": 0
     },
     {
       "rf_mhz": 2434,
@@ -606,7 +842,9 @@
       "seq31_hits": 0,
       "seq32_hits": 0,
       "combined_hits": 0,
-      "is_adv": false
+      "is_adv": false,
+      "seq34_dbfs": -31,
+      "seq34_hits": 0
     },
     {
       "rf_mhz": 2436,
@@ -616,7 +854,9 @@
       "seq31_hits": 0,
       "seq32_hits": 0,
       "combined_hits": 0,
-      "is_adv": false
+      "is_adv": false,
+      "seq34_dbfs": -31,
+      "seq34_hits": 0
     },
     {
       "rf_mhz": 2438,
@@ -626,7 +866,9 @@
       "seq31_hits": 0,
       "seq32_hits": 0,
       "combined_hits": 0,
-      "is_adv": false
+      "is_adv": false,
+      "seq34_dbfs": -31,
+      "seq34_hits": 0
     },
     {
       "rf_mhz": 2440,
@@ -636,7 +878,9 @@
       "seq31_hits": 1,
       "seq32_hits": 0,
       "combined_hits": 1,
-      "is_adv": false
+      "is_adv": false,
+      "seq34_dbfs": -31,
+      "seq34_hits": 0
     },
     {
       "rf_mhz": 2442,
@@ -646,7 +890,9 @@
       "seq31_hits": 0,
       "seq32_hits": 0,
       "combined_hits": 0,
-      "is_adv": false
+      "is_adv": false,
+      "seq34_dbfs": -33,
+      "seq34_hits": 0
     },
     {
       "rf_mhz": 2444,
@@ -656,7 +902,9 @@
       "seq31_hits": 0,
       "seq32_hits": 0,
       "combined_hits": 0,
-      "is_adv": false
+      "is_adv": false,
+      "seq34_dbfs": -34,
+      "seq34_hits": 0
     },
     {
       "rf_mhz": 2446,
@@ -666,7 +914,9 @@
       "seq31_hits": 0,
       "seq32_hits": 0,
       "combined_hits": 0,
-      "is_adv": false
+      "is_adv": false,
+      "seq34_dbfs": -36,
+      "seq34_hits": 0
     },
     {
       "rf_mhz": 2448,
@@ -676,7 +926,9 @@
       "seq31_hits": 0,
       "seq32_hits": 0,
       "combined_hits": 0,
-      "is_adv": false
+      "is_adv": false,
+      "seq34_dbfs": -35,
+      "seq34_hits": 0
     },
     {
       "rf_mhz": 2450,
@@ -686,7 +938,9 @@
       "seq31_hits": 0,
       "seq32_hits": 0,
       "combined_hits": 0,
-      "is_adv": false
+      "is_adv": false,
+      "seq34_dbfs": -39,
+      "seq34_hits": 0
     },
     {
       "rf_mhz": 2452,
@@ -696,7 +950,9 @@
       "seq31_hits": 0,
       "seq32_hits": 0,
       "combined_hits": 0,
-      "is_adv": false
+      "is_adv": false,
+      "seq34_dbfs": -39,
+      "seq34_hits": 0
     },
     {
       "rf_mhz": 2454,
@@ -706,7 +962,9 @@
       "seq31_hits": 0,
       "seq32_hits": 0,
       "combined_hits": 0,
-      "is_adv": false
+      "is_adv": false,
+      "seq34_dbfs": -38,
+      "seq34_hits": 0
     },
     {
       "rf_mhz": 2456,
@@ -716,7 +974,9 @@
       "seq31_hits": 0,
       "seq32_hits": 0,
       "combined_hits": 0,
-      "is_adv": false
+      "is_adv": false,
+      "seq34_dbfs": -36,
+      "seq34_hits": 0
     },
     {
       "rf_mhz": 2458,
@@ -726,7 +986,9 @@
       "seq31_hits": 0,
       "seq32_hits": 0,
       "combined_hits": 0,
-      "is_adv": false
+      "is_adv": false,
+      "seq34_dbfs": -32,
+      "seq34_hits": 0
     },
     {
       "rf_mhz": 2460,
@@ -736,7 +998,9 @@
       "seq31_hits": 0,
       "seq32_hits": 0,
       "combined_hits": 0,
-      "is_adv": false
+      "is_adv": false,
+      "seq34_dbfs": -30,
+      "seq34_hits": 0
     },
     {
       "rf_mhz": 2462,
@@ -746,7 +1010,9 @@
       "seq31_hits": 0,
       "seq32_hits": 0,
       "combined_hits": 0,
-      "is_adv": false
+      "is_adv": false,
+      "seq34_dbfs": -31,
+      "seq34_hits": 0
     },
     {
       "rf_mhz": 2464,
@@ -756,7 +1022,9 @@
       "seq31_hits": 0,
       "seq32_hits": 0,
       "combined_hits": 0,
-      "is_adv": false
+      "is_adv": false,
+      "seq34_dbfs": -31,
+      "seq34_hits": 0
     },
     {
       "rf_mhz": 2466,
@@ -766,7 +1034,9 @@
       "seq31_hits": 0,
       "seq32_hits": 0,
       "combined_hits": 0,
-      "is_adv": false
+      "is_adv": false,
+      "seq34_dbfs": -33,
+      "seq34_hits": 0
     },
     {
       "rf_mhz": 2468,
@@ -776,7 +1046,9 @@
       "seq31_hits": 0,
       "seq32_hits": 0,
       "combined_hits": 0,
-      "is_adv": false
+      "is_adv": false,
+      "seq34_dbfs": -35,
+      "seq34_hits": 0
     },
     {
       "rf_mhz": 2470,
@@ -786,7 +1058,9 @@
       "seq31_hits": 0,
       "seq32_hits": 0,
       "combined_hits": 0,
-      "is_adv": false
+      "is_adv": false,
+      "seq34_dbfs": -37,
+      "seq34_hits": 0
     },
     {
       "rf_mhz": 2472,
@@ -796,7 +1070,9 @@
       "seq31_hits": 0,
       "seq32_hits": 0,
       "combined_hits": 0,
-      "is_adv": false
+      "is_adv": false,
+      "seq34_dbfs": -36,
+      "seq34_hits": 0
     },
     {
       "rf_mhz": 2474,
@@ -806,7 +1082,9 @@
       "seq31_hits": 0,
       "seq32_hits": 0,
       "combined_hits": 0,
-      "is_adv": false
+      "is_adv": false,
+      "seq34_dbfs": -41,
+      "seq34_hits": 0
     },
     {
       "rf_mhz": 2476,
@@ -816,7 +1094,9 @@
       "seq31_hits": 0,
       "seq32_hits": 0,
       "combined_hits": 0,
-      "is_adv": false
+      "is_adv": false,
+      "seq34_dbfs": -41,
+      "seq34_hits": 0
     },
     {
       "rf_mhz": 2478,
@@ -826,7 +1106,9 @@
       "seq31_hits": 0,
       "seq32_hits": 0,
       "combined_hits": 0,
-      "is_adv": false
+      "is_adv": false,
+      "seq34_dbfs": -40,
+      "seq34_hits": 0
     },
     {
       "rf_mhz": 2480,
@@ -836,7 +1118,9 @@
       "seq31_hits": 10,
       "seq32_hits": 3,
       "combined_hits": 13,
-      "is_adv": true
+      "is_adv": true,
+      "seq34_dbfs": -38,
+      "seq34_hits": 0
     }
   ]
 }

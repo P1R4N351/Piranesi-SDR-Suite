@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate publication-grade 300-DPI showcase figures for Piranesi-SDR-Suite v6.0.0.
+"""Generate publication-grade 300-DPI showcase figures for Piranesi-SDR-Suite v7.0.0.
 
 Reads only sanitized JSON files in data/ so every number matches the published dataset.
 """
@@ -152,13 +152,13 @@ def plot_fig1_spectrum(spec: dict) -> None:
             bbox=dict(boxstyle="round,pad=0.14", facecolor=BG, edgecolor=AMBER, alpha=0.90))
 
     fig.suptitle(
-        "810 MHz Live RF Spectrum, Rooftop LTE Clusters & NoBLE 2.4 GHz Span (v6.0.0)",
+        "810 MHz Live RF Spectrum, Rooftop LTE Clusters & NoBLE 2.4 GHz Span (v7.0.0)",
         x=0.065, y=0.955, ha="left", fontsize=13.8, fontweight="bold", color=FG,
     )
     fig.text(
         0.065, 0.892,
         "Seeed SenseCAP Watcher (internal 2.4 GHz PCB antenna, zero external SDR) · 6th-floor indoor workshop · "
-        "48.1 dB dynamic range (-88.2 to -40.1 dBFS) · 4 live LTE carriers + 89/89 live 80 MS/s spans (100%)",
+        "48.1 dB dynamic range (-88.2 to -40.1 dBFS) · 4 live LTE carriers + 164/164 live 80 MS/s spans (100%)",
         fontsize=8.6, color=MUTED,
     )
 
@@ -339,7 +339,7 @@ def plot_fig3_rd_chronos(noradar: dict, chronos: dict) -> None:
         f"Host v1.1: {mti['candidate_v1_1_0']['clutter_supp_db']:.1f} dB (+12.4)",
     )
 
-    # Panel C: Multi-epoch NoChronos atomic clock metrology across 10 records
+    # Panel C: Multi-epoch NoChronos atomic clock metrology across 11 records
     epochs = chronos["ensemble_metrology"]["multi_epoch_xtal_ppb"]
     short_labels = [
         "s18\nB2\n415",
@@ -352,10 +352,11 @@ def plot_fig3_rd_chronos(noradar: dict, chronos: dict) -> None:
         "s29\nNVS\nNR",
         "s30\nB66\n94",
         "s33\nB66\n94",
+        "s35\nB66\n94",
     ]
     vals = np.array([e["ppb"] for e in epochs], dtype=float)
     x = np.arange(len(vals))
-    pt_cols = [GREEN, PURPLE, CYAN, TEAL, ORANGE, TEAL, TEAL, AMBER, GREEN, PINK]
+    pt_cols = [GREEN, PURPLE, CYAN, TEAL, ORANGE, TEAL, TEAL, AMBER, GREEN, PINK, "#56d364"]
 
     ens18 = chronos["ensemble_metrology"]
     ax3.axhspan(ens18["mean_ppb"] - ens18["std_ppb"], ens18["mean_ppb"] + ens18["std_ppb"],
@@ -363,49 +364,47 @@ def plot_fig3_rd_chronos(noradar: dict, chronos: dict) -> None:
     ax3.axhline(-6623, color=TEAL, linestyle="--", linewidth=1.0, alpha=0.8, label="NVS lock (seq=29): -6623 ppb")
 
     ax3.plot(x, vals, color=MUTED, linewidth=0.9, alpha=0.45, zorder=2)
-    ax3.scatter(x, vals, s=72, c=pt_cols, edgecolor=BG, linewidth=0.9, zorder=4)
+    ax3.scatter(x, vals, s=68, c=pt_cols, edgecolor=BG, linewidth=0.9, zorder=4)
 
     for xi, yi in zip(x, vals):
-        if xi in (2, 3, 6):
+        if xi in (2, 3, 4, 6, 8):
             dy = -42
-        elif xi == 5:
+        elif xi in (5, 9, 10):
             dy = 36
         elif xi == 7:
             dy = -40
-        elif xi == 9:
-            dy = 36
         else:
             dy = 32
         ax3.text(xi, yi + dy, f"{yi:.0f}", ha="center", va="center",
-                 fontsize=6.2, fontweight="bold", color=FG)
+                 fontsize=5.9, fontweight="bold", color=FG)
 
     ax3.text(
         0.97, 0.05,
         "*s27 B2 MIB was SNR=2.2 dB\n"
         "s27 B66 PCI=94 pair (30 MHz):\n"
         "  -6703 vs -6634 ppb (69 ppb span)\n"
-        "s33 AP80 scan lock: -6493 ppb",
-        transform=ax3.transAxes, ha="right", va="bottom", fontsize=6.5, color=TEAL,
+        "s35 AP80 dual_lock=1: -6398 ppb",
+        transform=ax3.transAxes, ha="right", va="bottom", fontsize=6.4, color=TEAL,
         bbox=dict(boxstyle="round,pad=0.24", facecolor=BG, edgecolor=TEAL, alpha=0.92),
     )
 
     ax3.set_xticks(x)
-    ax3.set_xticklabels(short_labels, fontsize=6.2)
+    ax3.set_xticklabels(short_labels, fontsize=5.9)
     ax3.set_xlim(-0.55, len(vals) - 0.45)
     ax3.set_ylim(-6810, -6060)
     ax3.set_ylabel("Measured 40 MHz XTAL Offset (ppb)", fontsize=8.3)
-    ax3.set_title("C. NoChronos Multi-Epoch Clock Lock\n(10 Epochs, 4 Carriers, 667.5 MHz)", fontsize=9.6, fontweight="bold", pad=9)
+    ax3.set_title("C. NoChronos Multi-Epoch Clock Lock\n(11 Epochs, 4+ Carriers, 667.5 MHz)", fontsize=9.6, fontweight="bold", pad=9)
     ax3.grid(True, axis="y", alpha=0.6)
-    ax3.legend(loc="upper left", frameon=True, facecolor=BG, edgecolor="#30363d", fontsize=6.9)
+    ax3.legend(loc="upper left", frameon=True, facecolor=BG, edgecolor="#30363d", fontsize=6.8)
 
     fig.suptitle(
-        "NoRadar v1.1 Two-Phase MTI Artifact Removal & Multi-Site Atomic Clock Metrology",
+        "NoRadar v1.1/v1.2 Two-Phase MTI Artifact Removal & Multi-Site Atomic Clock Metrology",
         x=0.048, y=0.955, ha="left", fontsize=13.8, fontweight="bold", color=FG,
     )
     fig.text(
         0.048, 0.888,
         "Live before/after: single-phase MTI (seq=19, -100 Hz line) vs two-phase parity-deinterleaved MTI (seq=30, +3.9 dB suppression, 0 artifact peaks) · "
-        "Ten cross-band clock observations span 1937.5 to 2605.0 MHz",
+        "Eleven cross-band clock observations span 1937.5 to 2605.0 MHz",
         fontsize=8.5, color=MUTED,
     )
 
@@ -537,30 +536,33 @@ def plot_fig5_noble(noble: dict) -> None:
     ch_ids = [r["logical_ch"] for r in rf_rows]
     db31 = np.array([r["seq31_dbfs"] for r in rf_rows], dtype=float)
     db32 = np.array([r["seq32_dbfs"] for r in rf_rows], dtype=float)
+    db34 = np.array([r["seq34_dbfs"] for r in rf_rows], dtype=float)
     hits = np.array([r["combined_hits"] for r in rf_rows], dtype=int)
     is_adv = np.array([r["is_adv"] for r in rf_rows], dtype=bool)
 
-    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(14.4, 5.6), gridspec_kw={"width_ratios": [1.45, 1.05]})
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(14.4, 5.7), gridspec_kw={"width_ratios": [1.45, 1.05]})
     fig.subplots_adjust(left=0.06, right=0.975, top=0.77, bottom=0.17, wspace=0.25)
 
     # Panel A: 40 BLE channels ordered by physical RF 2402..2480 MHz
     db32_masked = np.where(db32 <= -90.0, np.nan, db32)
-    ax1.fill_between(freqs, -49.0, db31, color=CYAN, alpha=0.15, linewidth=0)
-    ax1.plot(freqs, db31, color=CYAN, linewidth=1.6, marker="o", markersize=2.8,
-             label="seq=31: 80 MS/s 34-ch WOLA (79/79 spans, g=52)")
-    ax1.plot(freqs, db32_masked, color=TEAL, linewidth=1.35, linestyle="--", marker="s", markersize=2.4,
-             label="seq=32: 40 MS/s dual-LO (Ch 14-21 unvisited gap)")
+    ax1.fill_between(freqs, -49.0, db31, color=CYAN, alpha=0.13, linewidth=0)
+    ax1.plot(freqs, db31, color=CYAN, linewidth=1.45, marker="o", markersize=2.5,
+             label="seq=31: 80M 34-ch WOLA (79/79, g=52)")
+    ax1.plot(freqs, db34, color=PURPLE, linewidth=1.35, linestyle="-.", marker="^", markersize=2.4,
+             label="seq=34 (SD app): 80M 34-ch (65/65, 1,394 B)")
+    ax1.plot(freqs, db32_masked, color=TEAL, linewidth=1.25, linestyle="--", marker="s", markersize=2.2,
+             label="seq=32: 40M dual-LO (Ch 14-21 LO gap)")
 
     for f, ch, adv in zip(freqs, ch_ids, is_adv):
         if adv:
             ax1.axvline(f, color=AMBER, linestyle=":", linewidth=1.0, alpha=0.72)
 
     ax1.axvspan(2433, 2449, color=MUTED, alpha=0.11, linewidth=0)
-    ax1.text(2441, -39.8, "seq=32 LO gap\n(2414 / 2468 MHz)", ha="center", va="center",
-             fontsize=6.3, color=MUTED, fontweight="bold",
+    ax1.text(2441, -43.5, "seq=32 LO gap\n(2414 / 2468 MHz)", ha="center", va="center",
+             fontsize=6.2, color=MUTED, fontweight="bold",
              bbox=dict(boxstyle="round,pad=0.16", facecolor=BG, edgecolor=MUTED, alpha=0.85))
 
-    # Secondary axis for combined packet hits (seq=31 + seq=32)
+    # Secondary axis for combined packet hits (seq=31 + seq=32 + seq=34)
     ax1r = ax1.twinx()
     bar_cols = [AMBER if adv else GREEN for adv in is_adv]
     mask_h = hits > 0
@@ -570,81 +572,99 @@ def plot_fig5_noble(noble: dict) -> None:
         if h_val > 0:
             lbl = f"Ch {ch}\n{h_val}" if adv else f"Ch {ch}\n{h_val} dh"
             col = AMBER if adv else GREEN
-            ax1r.text(f, h_val + 0.55, lbl, ha="center", va="bottom",
-                      fontsize=6.1, fontweight="bold", color=col)
-    ax1r.set_ylim(0, 24)
-    ax1r.set_ylabel("Decoded Hits (seq=31 + seq=32)", color=AMBER, fontsize=8.3)
+            y_lbl = h_val + (3.8 if ch == 39 else 0.6)
+            kw = dict(bbox=dict(boxstyle="round,pad=0.14", facecolor=BG, edgecolor=col, alpha=0.88)) if ch == 39 else {}
+            ax1r.text(f, y_lbl, lbl, ha="center", va="bottom",
+                      fontsize=6.0, fontweight="bold", color=col, **kw)
+    ax1r.set_ylim(0, 31)
+    ax1r.set_ylabel("Decoded Hits (s31 + s32 + s34)", color=AMBER, fontsize=8.3)
     ax1r.tick_params(axis="y", colors=AMBER, labelsize=7.4)
     ax1r.spines["right"].set_color("#30363d")
 
     ax1.set_xlim(2400, 2482)
-    ax1.set_ylim(-49.0, -22.2)
+    ax1.set_ylim(-49.0, -21.5)
     ax1.set_xticks([2402, 2410, 2420, 2426, 2436, 2444, 2454, 2464, 2472, 2480])
     ax1.set_xticklabels(["2402\nCh37", "2410", "2420", "2426\nCh38", "2436", "2444", "2454", "2464", "2472", "2480\nCh39"], fontsize=6.8)
     ax1.set_xlabel("Physical RF Frequency (MHz)  -  Logical Ch 37/38/39 interleaved per Bluetooth Core 5.4")
     ax1.set_ylabel("Channel Power (dBFS, rel)")
-    ax1.set_title("A. Live 40-Channel BLE Spectrum & Decoded Hits\n(45 CRC-24 1M + 2 Blind GFSK Data Hops · Zero MAC/Payload)", fontsize=9.9, fontweight="bold", pad=10)
+    ax1.set_title("A. Live 40-Channel BLE Spectrum & Decoded Hits\n(53 CRC-24 1M + 2 Blind GFSK Data Hops · Zero MAC/Payload)", fontsize=9.8, fontweight="bold", pad=10)
     ax1.grid(True, axis="y", alpha=0.55)
-    ax1.legend(loc="upper center", frameon=True, facecolor=BG, edgecolor="#30363d", fontsize=6.6, ncol=1)
+    ax1.legend(loc="upper center", frameon=True, facecolor=BG, edgecolor="#30363d", fontsize=6.4, ncol=1)
 
-    # Panel B: (CFO_ppm, mod_h) RF silicon fingerprint constellation + live 24 MHz hop-pair
+    # Panel B: (CFO_ppm, mod_h) RF silicon fingerprint constellation + hop-pair + s34 crystal cluster
     p31 = noble["live_captures"][0]["sampled_pkts"]
     p32 = noble["live_captures"][1]["sampled_pkts"]
+    p34 = noble["live_captures"][2]["sampled_pkts"]
     ch_colors = {37: CYAN, 38: GREEN, 39: AMBER}
 
-    for ch_val, lbl in [(37, "Ch 37 (2402 MHz)"), (38, "Ch 38 (2426 MHz)"), (39, "Ch 39 (2480 MHz)")]:
+    for ch_val, lbl in [(37, "Ch 37 (2402)"), (38, "Ch 38 (2426)"), (39, "Ch 39 (2480)")]:
         pts_1 = [(p["cfo_ppm"], p["mod_h"]) for p in p31 if p["ch"] == ch_val]
         pts_2 = [(p["cfo_ppm"], p["mod_h"]) for p in p32 if p["ch"] == ch_val]
+        pts_4 = [(p["cfo_ppm"], p["mod_h"]) for p in p34 if p["ch"] == ch_val]
         if pts_1:
-            ax2.scatter([p[0] for p in pts_1], [p[1] for p in pts_1], s=58, marker="o",
-                        color=ch_colors[ch_val], edgecolor=BG, linewidth=0.9, zorder=4, label=f"{lbl} (s31)")
+            ax2.scatter([p[0] for p in pts_1], [p[1] for p in pts_1], s=50, marker="o",
+                        color=ch_colors[ch_val], edgecolor=BG, linewidth=0.8, zorder=4, label=f"{lbl} (s31)")
         if pts_2:
-            ax2.scatter([p[0] for p in pts_2], [p[1] for p in pts_2], s=66, marker="D",
-                        color=ch_colors[ch_val], edgecolor=FG, linewidth=0.8, zorder=5, label=f"{lbl} (s32)")
+            ax2.scatter([p[0] for p in pts_2], [p[1] for p in pts_2], s=58, marker="D",
+                        color=ch_colors[ch_val], edgecolor=FG, linewidth=0.75, zorder=5, label=f"{lbl} (s32)")
+        if pts_4:
+            ax2.scatter([p[0] for p in pts_4], [p[1] for p in pts_4], s=66, marker="^",
+                        color=ch_colors[ch_val], edgecolor=PURPLE, linewidth=1.0, zorder=6, label=f"{lbl} (s34 SD)")
 
-    # Highlight live 24.0 MHz intra-capture hop-pair: Ch 37 (-2.2 ppm, 0.44) -> Ch 38 (-2.8 ppm, 0.43), dt=625 us
+    # Highlight live 24.0 MHz intra-capture hop-pair: seq=32
     ax2.annotate(
         "", xy=(-2.8, 0.43), xytext=(-2.2, 0.44),
         arrowprops=dict(arrowstyle="-|>", color=PINK, lw=2.0, shrinkA=4, shrinkB=4),
-        zorder=6,
+        zorder=7,
     )
-    ax2.scatter([-2.5], [0.43], s=180, facecolors="none", edgecolors=PINK, linewidth=1.8, linestyle="--", zorder=6)
+    ax2.scatter([-2.5], [0.43], s=180, facecolors="none", edgecolors=PINK, linewidth=1.8, linestyle="--", zorder=7)
     ax2.annotate(
-        "LIVE 24.0 MHz Hop-Pair\nCh 37 (-2.2, 0.44) -> Ch 38 (-2.8, 0.43)\ndt = 625 us · 0 LO retuning",
-        xy=(-2.5, 0.43), xytext=(-20.0, 0.398),
-        fontsize=6.5, fontweight="bold", color=PINK, ha="center",
-        arrowprops=dict(arrowstyle="->", color=PINK, lw=1.0),
-        bbox=dict(boxstyle="round,pad=0.24", facecolor=BG, edgecolor=PINK, alpha=0.93),
+        "s32 LIVE 24 MHz Hop-Pair\nCh 37 (-2.2) -> Ch 38 (-2.8)\ndt = 625 us · 0 LO retuning",
+        xy=(-2.5, 0.43), xytext=(-14.5, 0.468),
+        fontsize=6.2, fontweight="bold", color=PINK, ha="center",
+        arrowprops=dict(arrowstyle="->", color=PINK, lw=0.95),
+        bbox=dict(boxstyle="round,pad=0.20", facecolor=BG, edgecolor=PINK, alpha=0.93),
+    )
+
+    # Highlight seq=34 len=32 crystal cluster (-31.52, -34.11, -33.90 ppm across 2402 & 2426 MHz)
+    ax2.add_patch(mpatches.Ellipse((-33.2, 0.394), width=5.6, height=0.072,
+                                   facecolor=PURPLE, alpha=0.14, edgecolor=PURPLE, linestyle="--", lw=1.4, zorder=3))
+    ax2.annotate(
+        "s34 len=32 crystal cluster\n-31.5 / -34.1 / -33.9 ppm\n2402+2426 MHz · 30.9-45.5 dB",
+        xy=(-33.2, 0.359), xytext=(-21.2, 0.352),
+        fontsize=6.1, fontweight="bold", color=PURPLE, ha="center",
+        arrowprops=dict(arrowstyle="->", color=PURPLE, lw=0.95),
+        bbox=dict(boxstyle="round,pad=0.20", facecolor=BG, edgecolor=PURPLE, alpha=0.93),
     )
 
     ax2.text(
         0.975, 0.96,
-        "Host verification (-Werror):\n"
-        "• ch37 whit0=0x8d crc24=0x285504\n"
-        "• 40M 18-ch: 5/5 CRC, 1/1 dhop, 0 OFDM\n"
-        "• 80M 34-ch: 4/4 across 64 MHz, 0 bleed\n"
-        "• 6/6 fault injections · 256 B max stack",
-        transform=ax2.transAxes, ha="right", va="top", fontsize=6.4, color=FG,
-        bbox=dict(boxstyle="round,pad=0.26", facecolor=BG, edgecolor=TEAL, alpha=0.92),
+        "NoBLE totals (s31+s32+s34):\n"
+        "• 80M spans: 144/144 (100.0%)\n"
+        "• 40M caps: 452 · 1M CRC-24: 53\n"
+        "• Blind dhop: 2 · 24M pair: 1\n"
+        "• Zero MAC / AA / payload",
+        transform=ax2.transAxes, ha="right", va="top", fontsize=6.2, color=FG,
+        bbox=dict(boxstyle="round,pad=0.24", facecolor=BG, edgecolor=TEAL, alpha=0.92),
     )
 
-    ax2.set_xlim(-36.0, 15.0)
-    ax2.set_ylim(0.375, 0.485)
+    ax2.set_xlim(-37.2, 15.0)
+    ax2.set_ylim(0.338, 0.495)
     ax2.set_xlabel("Measured Carrier Frequency Offset (ppm, relative to LO)")
     ax2.set_ylabel("GFSK Modulation Index h (0x8E89BED6 OLS fit)")
-    ax2.set_title("B. Physical-Layer RF Silicon Fingerprint Space\n(16 Sampled Live Packets · Zero Identity Fields)", fontsize=9.9, fontweight="bold", pad=10)
+    ax2.set_title("B. Physical-Layer RF Silicon Fingerprint Space\n(24 Sampled Live Packets · s34 Lossless SD Pull)", fontsize=9.8, fontweight="bold", pad=10)
     ax2.grid(True, alpha=0.55)
-    ax2.legend(loc="lower right", frameon=True, facecolor=BG, edgecolor="#30363d", fontsize=6.1, ncol=1)
+    ax2.legend(loc="lower right", frameon=True, facecolor=BG, edgecolor="#30363d", fontsize=5.8, ncol=2)
 
     fig.suptitle(
-        "NoBLE v1.0: First Bare ESP32-S3 Simultaneous 34-Ch 80 MS/s Wideband BLE SDR & Fingerprinter",
-        x=0.06, y=0.955, ha="left", fontsize=13.6, fontweight="bold", color=FG,
+        "NoBLE v1.0: Simultaneous 34-Ch 80 MS/s Wideband BLE SDR & Cross-Channel Crystal Fingerprinting",
+        x=0.06, y=0.955, ha="left", fontsize=13.5, fontweight="bold", color=FG,
     )
     fig.text(
         0.06, 0.888,
         "2x-oversampled WOLA polyphase DFT (7,096 B .text+.rodata, 0 B .bss, 256 B stack) · "
-        "seq=31: 79/79 live 80 MS/s 3-bank spans (100.0%) · seq=32: live Ch 37 -> Ch 38 24.0 MHz pair in 625 us",
-        fontsize=8.5, color=MUTED,
+        "seq=31+34: 144/144 live 80 MS/s 3-bank spans (100.0%) · seq=34 loaded from SD app vault (1,394 B lossless)",
+        fontsize=8.4, color=MUTED,
     )
 
     out = FIGS / "fig5_noble_wideband_ble.png"
@@ -654,15 +674,15 @@ def plot_fig5_noble(noble: dict) -> None:
 
 
 def plot_fig6_footprint_ablations(camp: dict) -> None:
-    objs = camp["object_sizes_watcher_v6"]["objects"]
+    objs = camp["object_sizes_watcher_v7"]["objects"]
 
     def sum_prefix(prefix: str) -> int:
         return sum(v["text"] + v["data"] for k, v in objs.items() if k.startswith(prefix))
 
     groups = [
         ("5G NR SSB/MIB+SIB1\n(Polar + LDPC + UPER)", sum_prefix("sdr_nr/"), TEAL),
-        ("Runner + CLI\n(app_main + sdr_runner)", sum_prefix("app_main") + sum_prefix("sdr_runner"), CYAN),
-        ("NoRadar v1.2 + NoAperture\n(LTE + 40M PBR + 80M CLEAN)", sum_prefix("noradar/"), PINK),
+        ("Runner + CLI + SD Vault\n(app_main + runner + sdr_sd)", sum_prefix("app_main") + sum_prefix("sdr_runner") + sum_prefix("sdr_sd"), CYAN),
+        ("NoRadar v1.2.1 + NoAperture\n(LTE + 40M PBR + 80M CLEAN)", sum_prefix("noradar/"), PINK),
         ("NoDroneID\n(OFDM + Turbo BCJR)", sum_prefix("droneid/"), GREEN),
         ("NoLoRa-2.4\n(CSS + Ham/CRC)", sum_prefix("lora24/"), AMBER),
         ("NoDSN v1.1\n(DC-Notch + RS)", sum_prefix("dsn/"), PURPLE),
@@ -673,10 +693,10 @@ def plot_fig6_footprint_ablations(camp: dict) -> None:
     ]
     groups.sort(key=lambda g: g[1])
 
-    fig, axes = plt.subplots(1, 3, figsize=(15.8, 5.6), gridspec_kw={"width_ratios": [1.48, 1.25, 0.92]})
-    fig.subplots_adjust(left=0.145, right=0.98, top=0.77, bottom=0.18, wspace=0.30)
+    fig, axes = plt.subplots(1, 3, figsize=(15.8, 5.6), gridspec_kw={"width_ratios": [1.5, 1.25, 0.92]})
+    fig.subplots_adjust(left=0.15, right=0.98, top=0.77, bottom=0.18, wspace=0.30)
 
-    # Panel A: 9 PHY stacks + runner code size
+    # Panel A: 9 PHY stacks + runner + SD vault code size
     ax = axes[0]
     names = [g[0] for g in groups]
     kbs = [g[1] / 1024.0 for g in groups]
@@ -684,22 +704,22 @@ def plot_fig6_footprint_ablations(camp: dict) -> None:
     y = np.arange(len(names))
     bars = ax.barh(y, kbs, height=0.66, color=cols, edgecolor=BG, linewidth=0.9)
     ax.set_yticks(y)
-    ax.set_yticklabels(names, fontsize=7.0)
+    ax.set_yticklabels(names, fontsize=6.9)
     ax.set_xlabel(".text + .rodata (KiB)")
-    dsp_total = camp["object_sizes_watcher_v6"]["nine_phy_stacks_total_text_rodata_bytes"]
+    dsp_total = camp["object_sizes_watcher_v7"]["nine_phy_stacks_total_text_rodata_bytes"]
     ax.set_title(f"A. Nine Receive-Only PHY Stacks\n({dsp_total/1024:.1f} KiB DSP · 131 B .bss)", fontsize=9.9, fontweight="bold", pad=10)
-    ax.set_xlim(0, max(kbs) * 1.36)
+    ax.set_xlim(0, max(kbs) * 1.38)
     ax.grid(True, axis="x", alpha=0.6)
     for bar, val in zip(bars, kbs):
         ax.text(val + 0.45, bar.get_y() + bar.get_height() / 2, f"{val:.1f} KiB",
-                va="center", ha="left", fontsize=6.9, fontweight="bold", color=FG)
+                va="center", ha="left", fontsize=6.8, fontweight="bold", color=FG)
     wb = camp["builds"]["sensecap_watcher"]
     ax.text(0.98, 0.04,
-            f"Watcher .bin: {wb['bin_bytes']:,} B\n({wb['free_pct']}% of 6 MiB OTA free)\nno_tx.cmake: PASS",
-            transform=ax.transAxes, ha="right", va="bottom", fontsize=6.6, color=TEAL,
+            f"Watcher .bin: {wb['bin_bytes']:,} B\n({wb['free_pct']}% of 6 MiB OTA free)\nno_tx.cmake: PASS · canary: OK",
+            transform=ax.transAxes, ha="right", va="bottom", fontsize=6.3, color=TEAL,
             bbox=dict(boxstyle="round,pad=0.22", facecolor=BG, edgecolor=TEAL, alpha=0.92))
 
-    # Panel B: v5/v6 throughput, MTI, and NoAperture super-resolution gains
+    # Panel B: v5/v6/v7 throughput, MTI, and LIVE NoAperture super-resolution gains
     ax = axes[1]
     b_labels = [
         "Chron\ns24",
@@ -708,17 +728,16 @@ def plot_fig6_footprint_ablations(camp: dict) -> None:
         "NR\ns29",
         "MTI\nv1.0",
         "MTI\nv1.1",
-        "AP80\n1x",
+        "AP80\nDirty",
         "AP80\nCLEAN",
     ]
-    # Normalize each pair so improved bar = 100% (except FWHM where narrower is better -> show resolution 1/FWHM!)
     b_heights = [
         100.0 * 18 / 90, 100.0,
         100.0 * 922 / 1802, 100.0,
         100.0 * 14.3 / 26.7, 100.0,
-        100.0 * 6.3 / 92.6, 100.0,
+        100.0 * 20.1 / 121.6, 100.0,
     ]
-    b_raw = ["18", "90\n5.0x", "922", "1802\n1.95x", "14.3\ndB", "26.7\ndB", "92.6m", "6.3m\n14.8x"]
+    b_raw = ["18", "90\n5.0x", "922", "1802\n1.95x", "14.3\ndB", "26.7\ndB", "121.6m", "20.1m\n6.05x"]
     bx = np.array([0.0, 0.78, 1.92, 2.70, 3.84, 4.62, 5.76, 6.54])
     b_cols = [MUTED, GREEN, MUTED, TEAL, ORANGE, CYAN, MUTED, PINK]
     bars = ax.bar(bx, b_heights, width=0.64, color=b_cols, edgecolor=BG, linewidth=0.9)
@@ -728,11 +747,11 @@ def plot_fig6_footprint_ablations(camp: dict) -> None:
     ax.set_xticklabels(b_labels, fontsize=6.2)
     ax.set_ylim(0, 128)
     ax.set_ylabel("Normalized Performance (%)")
-    ax.set_title("B. v5/v6 Gains & NoAperture Host*\n(*AP80 live seq=33: dual_lock=0)", fontsize=9.8, fontweight="bold", pad=10)
+    ax.set_title("B. v5/v6/v7 Gains & Live AP80\n(seq=35 dual_lock=1: 6.05x FWHM)", fontsize=9.8, fontweight="bold", pad=10)
     ax.grid(True, axis="y", alpha=0.6)
     for bar, h, rl in zip(bars, b_heights, b_raw):
         ax.text(bar.get_x() + bar.get_width() / 2, h + 2.2, rl,
-                ha="center", va="bottom", fontsize=6.1, fontweight="bold", color=FG)
+                ha="center", va="bottom", fontsize=6.0, fontweight="bold", color=FG)
 
     # Panel C: NoDSN v1.1 DC-notch & NoDroneID real OTA rescue
     ax = axes[2]
@@ -766,17 +785,167 @@ def plot_fig6_footprint_ablations(camp: dict) -> None:
                 ha="center", va="bottom", fontsize=6.5, fontweight="bold", color=FG)
 
     fig.suptitle(
-        "Piranesi-SDR-Suite v6.0.0: Nine Full PHY Stacks in 377.1 KiB & Empirical Ablations",
-        x=0.05, y=0.955, ha="left", fontsize=13.6, fontweight="bold", color=FG,
+        "Piranesi-SDR-Suite v7.0.0: Nine PHY Stacks + SD Vault in 491.3 KiB & Empirical Ablations",
+        x=0.05, y=0.955, ha="left", fontsize=13.5, fontweight="bold", color=FG,
     )
     fig.text(
         0.05, 0.885,
-        "34/34 dual-OTA auto-returns (33 clean, 1 pre-fix v5 seq=26 CB catch, 0 CB trips on v6.0.0) · "
-        "89/89 live 80 MS/s spans (100%) · Max DSP stacks: 160 B (802.15.4) / 256 B (NoBLE) / 560 B (NoAperture)",
-        fontsize=8.4, color=MUTED,
+        "36/36 dual-OTA auto-returns (35 clean, 1 pre-fix v5 seq=26 CB catch, 0 CB trips on v6/v7) · "
+        "164/164 live 80 MS/s spans (100%) · Max DSP stacks: 160 B (802.15.4) / 256 B (NoBLE) / 560 B (NoAperture)",
+        fontsize=8.3, color=MUTED,
     )
 
     out = FIGS / "fig6_nine_frontiers_footprint.png"
+    fig.savefig(out)
+    plt.close(fig)
+    print("Wrote", out)
+
+
+def plot_fig7_noaperture_sdcard(ap: dict, sdvault: dict) -> None:
+    s35 = ap["live_capture_seq35"]
+    dr = float(s35["dr_m_per_tap"])
+    ranges = np.arange(len(s35["dirty_db"]), dtype=float) * dr
+    dirty = np.array(s35["dirty_db"], dtype=float)
+    clean = np.array(s35["clean_db"], dtype=float)
+
+    fig, (ax1, ax2, ax3) = plt.subplots(
+        1, 3, figsize=(16.4, 5.65), gridspec_kw={"width_ratios": [1.55, 1.05, 1.05]}
+    )
+    fig.subplots_adjust(left=0.05, right=0.98, top=0.77, bottom=0.175, wspace=0.28)
+
+    # Panel A: Live seq=35 48-tap dirty vs CLEAN profile
+    ax1.fill_between(ranges, -38.0, dirty, color=ORANGE, alpha=0.15, linewidth=0)
+    ax1.plot(ranges, dirty, color=ORANGE, linewidth=1.35, linestyle="--", marker="o", markersize=2.3,
+             label=f"Dirty IFFT (single-carrier FWHM = {s35['fwhm_single_m']:.1f} m)")
+    ax1.fill_between(ranges, -38.0, clean, color=TEAL, alpha=0.20, linewidth=0)
+    ax1.plot(ranges, clean, color=TEAL, linewidth=1.75, marker="s", markersize=2.5,
+             label=f"Hogbom CLEAN (FWHM = {s35['fwhm_clean_m']:.1f} m, {s35['resolution_gain_x']:.2f}x)")
+
+    for idx, pk in enumerate(s35["peaks"]):
+        rm, db = float(pk["range_m"]), float(pk["rel_db"])
+        ax1.scatter([rm], [db], color=GREEN if idx == 0 else PINK, s=56, edgecolor=BG, linewidth=0.9, zorder=6)
+        offsets = [(24, 1.8), (48, 4.0), (54, -14.8), (94, -1.8)]
+        dx, dy = offsets[idx]
+        ax1.annotate(
+            f"{rm:.2f} m\n({db:+.1f} dB)",
+            xy=(rm, db), xytext=(rm + dx, db + dy),
+            fontsize=6.2, fontweight="bold", color=GREEN if idx == 0 else PINK, ha="center",
+            arrowprops=dict(arrowstyle="->", color=GREEN if idx == 0 else PINK, lw=0.85),
+            bbox=dict(boxstyle="round,pad=0.16", facecolor=BG, edgecolor=GREEN if idx == 0 else PINK, alpha=0.90),
+        )
+
+    ax1.text(
+        0.98, 0.96,
+        f"f1={s35['f1_khz']/1000:.1f} · f2={s35['f2_khz']/1000:.1f} MHz ({s35['carrier_separation_mhz']:.1f} MHz)\n"
+        f"PCI={s35['pci1']}/{s35['pci2']} · ppb={s35['xtal_ppb']} · sp={s35['span80_probes']}\n"
+        f"snr=[{s35['snr1_db']:.2f}, {s35['snr2_db']:.2f}] dB · coh=[{s35['coh1_db']:.2f}, {s35['coh2_db']:.2f}] dB\n"
+        f"xcoh={s35['xcoh_db']:.2f} dB (honest) · dt={s35['sync_dt_ns']:.1f} ns",
+        transform=ax1.transAxes, ha="right", va="top", fontsize=6.15, color=FG,
+        bbox=dict(boxstyle="round,pad=0.26", facecolor=BG, edgecolor=TEAL, alpha=0.93),
+    )
+
+    ax1.set_xlim(-3, ranges[-1] + 4)
+    ax1.set_ylim(-38.5, 5.5)
+    ax1.set_xlabel(f"Excess Range (m)  -  48 taps @ dR={dr:.4f} m/tap (4096-pt @ 15 kHz)")
+    ax1.set_ylabel("Relative Power (dB vs peak)")
+    ax1.set_title("A. Live seq=35 NoAperture 80 MS/s Super-Resolution\n(dual_lock=1 · 34.5 MHz AWS-1 · 6.05x FWHM)", fontsize=9.6, fontweight="bold", pad=10)
+    ax1.grid(True, alpha=0.55)
+    ax1.legend(loc="lower right", frameon=True, facecolor=BG, edgecolor="#30363d", fontsize=6.3)
+
+    # Panel B: Lossless SD recorder vs 1,024 B NVS ceiling + App Vault status
+    recs = sdvault["lossless_rf_data_recorder"]["records"]
+    labels_b = ["NVS\nCeiling", "seq=34\nBLE SD", "seq=35\nAP80 SD", "Forged\nCanary*"]
+    vals_b = [1024, recs[0]["bytes"], recs[1]["bytes"], 0]
+    cols_b = [MUTED, PURPLE, TEAL, CORAL]
+    xb = np.arange(len(labels_b))
+    bars = ax2.bar(xb, vals_b, width=0.62, color=cols_b, edgecolor=BG, linewidth=0.9)
+    ax2.axhline(1024, color=AMBER, linestyle="--", linewidth=1.1, alpha=0.85, label="1,024 B NVS summary limit")
+    for bar, v, lbl in zip(bars, vals_b, [
+        "1,024 B\n(1.00x)",
+        f"{recs[0]['bytes']:,} B\n({recs[0]['ratio_vs_nvs_1024b']:.2f}x)",
+        f"{recs[1]['bytes']:,} B\n({recs[1]['ratio_vs_nvs_1024b']:.2f}x)",
+        "REJECTED\nunlinked",
+    ]):
+        ax2.text(bar.get_x() + bar.get_width() / 2, v + 40, lbl,
+                 ha="center", va="bottom", fontsize=6.3, fontweight="bold", color=FG if v > 0 else CORAL)
+
+    ax2.text(
+        0.5, 0.96,
+        "SD App Vault (/sdcard/piranesi/apps/)\n"
+        "• piranesi-sdr.bin   503,056 B  OK\n"
+        "• piranesi-ble.bin   502,912 B  OK\n"
+        "• piranesi-radar.bin 502,992 B  OK\n"
+        "*69,632 B no-canary: missing_auto_return_canary",
+        transform=ax2.transAxes, ha="center", va="top", fontsize=5.95, color=FG,
+        bbox=dict(boxstyle="round,pad=0.26", facecolor=BG, edgecolor=CYAN, alpha=0.93),
+    )
+
+    ax2.set_xticks(xb)
+    ax2.set_xticklabels(labels_b, fontsize=6.9)
+    ax2.set_ylim(0, 2450)
+    ax2.set_ylabel("Saved JSON Record Size (bytes)")
+    ax2.set_title("B. SD App Vault, Canary Gate & Recorder\n(2 Non-Reboot Loads · Lossless RFC-8259)", fontsize=9.6, fontweight="bold", pad=10)
+    ax2.grid(True, axis="y", alpha=0.55)
+    ax2.text(3.0, 1065, "1,024 B NVS limit", ha="center", va="bottom",
+             fontsize=6.3, fontweight="bold", color=AMBER)
+
+    # Panel C: seq=33 (v6.0.0) vs seq=35 (v7.0.0) root-cause resolution table
+    ax3.set_facecolor(PANEL)
+    ax3.axis("off")
+    ax3.set_title("C. seq=33 Null -> seq=35 Live Fix\n(NoRadar v1.2.1 · 3/3 Root Causes Closed)", fontsize=9.6, fontweight="bold", pad=10)
+    rows = [
+        ("Metric", "seq=33 (v6.0)", "seq=35 (v7.0)"),
+        ("Carriers (MHz)", "2117.0 + 2132.5", "2132.5 + 2167.0"),
+        ("Aperture (MHz)", "15.5 (guard)", "34.5 (PCI=94)"),
+        ("80M Spans", "10/10", "10/10"),
+        ("dual_lock", "0 (null)", "1 (LIVE)"),
+        ("t_sf0_cal", "omitted", "calibrated"),
+        ("SNR (dB)", "-inf / -inf", "11.45 / 16.06"),
+        ("Coh (dB)", "-90.0 / -90.0", "12.73 / 11.28"),
+        ("xcoh (dB)", "18.1 (vacuous)", "-7.46 (honest)"),
+        ("FWHM (m)", "0.0 -> 0.0", "121.6 -> 20.1"),
+        ("JSON format", "raw -inf", "strict RFC-8259"),
+        ("Dwell (s)", "48.1", "37.6"),
+    ]
+    col_x = [0.02, 0.37, 0.69]
+    y_top = 0.94
+    dy = 0.075
+    for r_idx, (c0, c1, c2) in enumerate(rows):
+        yr = y_top - r_idx * dy
+        if r_idx == 0:
+            bg_rect = mpatches.Rectangle((0.0, yr - 0.022), 1.0, 0.064, transform=ax3.transAxes,
+                                         facecolor="#21262d", edgecolor="#30363d", linewidth=0.8)
+            ax3.add_patch(bg_rect)
+            wt, tcol0, tcol1, tcol2 = "bold", FG, ORANGE, GREEN
+        else:
+            if r_idx % 2 == 0:
+                ax3.add_patch(mpatches.Rectangle((0.0, yr - 0.022), 1.0, 0.068, transform=ax3.transAxes,
+                                                 facecolor="#11161d", edgecolor="none"))
+            wt = "normal"
+            tcol0, tcol1, tcol2 = MUTED, CORAL if r_idx in (1, 2, 4, 5, 6, 7, 8, 9, 10) else FG, TEAL if r_idx in (2, 4, 5, 9, 10) else FG
+        ax3.text(col_x[0], yr, c0, transform=ax3.transAxes, fontsize=6.25, fontweight="bold" if r_idx == 0 else wt, color=tcol0, va="center")
+        ax3.text(col_x[1], yr, c1, transform=ax3.transAxes, fontsize=6.15, fontweight=wt, color=tcol1, va="center")
+        ax3.text(col_x[2], yr, c2, transform=ax3.transAxes, fontsize=6.15, fontweight="bold" if r_idx in (0, 4, 9) else wt, color=tcol2, va="center")
+
+    ax3.text(
+        0.5, 0.015,
+        "Transport: 2 KiB / 80 ms HTTP pacing cured 15.7-23 KB burst drops",
+        transform=ax3.transAxes, ha="center", va="bottom", fontsize=5.9, color=MUTED,
+        style="italic",
+    )
+
+    fig.suptitle(
+        "NoAperture Live 80 MS/s Dual-Carrier Super-Resolution & Canary-Gated SD App Vault (v7.0.0)",
+        x=0.05, y=0.955, ha="left", fontsize=13.5, fontweight="bold", color=FG,
+    )
+    fig.text(
+        0.05, 0.885,
+        "First live ESP32-S3 dual_lock=1 synthetic-aperture interferometer (seq=35, PCI=94, 34.5 MHz, 4 reflectors) · "
+        "Apps staged, Delta #27 canary-tested, and loaded from FAT32 microSD without rebooting host VUI",
+        fontsize=8.35, color=MUTED,
+    )
+
+    out = FIGS / "fig7_noaperture_80m_live_and_sdcard.png"
     fig.savefig(out)
     plt.close(fig)
     print("Wrote", out)
@@ -789,6 +958,8 @@ def main() -> None:
     noradar = json.loads((DATA / "watcher_noradar_bistatic.json").read_text())
     zig = json.loads((DATA / "watcher_no802154_wideband.json").read_text())
     noble = json.loads((DATA / "watcher_noble_wideband.json").read_text())
+    ap = json.loads((DATA / "watcher_noaperture_80m.json").read_text())
+    sdvault = json.loads((DATA / "watcher_sdcard_vault.json").read_text())
     camp = json.loads((DATA / "watcher_campaign_log.json").read_text())
     plot_fig1_spectrum(spec)
     plot_fig2_multipath_mimo(noradar)
@@ -796,6 +967,7 @@ def main() -> None:
     plot_fig4_no802154(zig)
     plot_fig5_noble(noble)
     plot_fig6_footprint_ablations(camp)
+    plot_fig7_noaperture_sdcard(ap, sdvault)
 
 
 if __name__ == "__main__":

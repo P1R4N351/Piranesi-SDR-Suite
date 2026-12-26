@@ -1,0 +1,129 @@
+{
+  "schema": "piranesi.sdr-sdcard-vault/v1",
+  "hardware": "ESP32-S3 (Seeed SenseCAP Watcher, onboard FAT32 microSD, zero external SDR)",
+  "host_firmware": "Watcher VUI 2.11.27",
+  "sdr_suite_version": "7.0.0",
+  "sd_app_vault": {
+    "directory": "/sdcard/piranesi/apps/",
+    "staging_transport": "HTTP binary pull over local bridge (paced 2,048 B / 80 ms writes, 500 ms final ACK settle)",
+    "transport_root_cause": "Unpaced 15.7-23.0 KB TCP bursts (cwnd=10) triggered immediate peer retransmissions (bytes_retrans=3,720-7,960, cwnd=1, backoff=5, rto=7,200 ms), stalling both the HTTP stream and sibling WebSocket past the 10 s read timeout. Pacing to 2 KiB / 80 ms (~25 KB/s) achieved 3/3 apps + canary fault test on attempt 1/4 each in 2m01s.",
+    "apps": [
+      {
+        "name": "piranesi-sdr.bin",
+        "project": "piranesi-sdr",
+        "version": "7.0.0",
+        "size_bytes": 503056,
+        "sha256": "bf9f87d3a157dfd2e596dd60f4310446098a6b4c7db27f9b3291cff199fd7877",
+        "ota_slot_free_pct": 92.0,
+        "no_tx_cmake": "PASS",
+        "canary_guard": "OK"
+      },
+      {
+        "name": "piranesi-ble.bin",
+        "project": "piranesi-ble",
+        "version": "7.0.0",
+        "size_bytes": 502912,
+        "sha256": "2d48771318c72f14d3f9e7c006781f20c55caa41e5a80eda540e4d9c66ac2257",
+        "ota_slot_free_pct": 92.0,
+        "no_tx_cmake": "PASS",
+        "canary_guard": "OK"
+      },
+      {
+        "name": "piranesi-radar.bin",
+        "project": "piranesi-radar",
+        "version": "7.0.0",
+        "size_bytes": 502992,
+        "sha256": "7fd2b8d414cfa2161a4fc430b78f4e5a30a7038652cef0ca29874dcc947fc231",
+        "ota_slot_free_pct": 92.0,
+        "no_tx_cmake": "PASS",
+        "canary_guard": "OK"
+      }
+    ]
+  },
+  "delta27_canary_rejection_proof": {
+    "injected_artifact": "bad-nocanary.bin (valid 0xE9 image header + 0xABCD5432 app desc magic + project 'piranesi-sdr', zero auto-return canary marker)",
+    "size_bytes": 69632,
+    "sha256": "e40bb6b9cb4f4c096c31c06392db855a87feabafc2cdda67dc73b2495b8fdd5f",
+    "last_stage_ok": false,
+    "last_stage_err": "missing_auto_return_canary",
+    "sd_apps_count_after": 3,
+    "unlinked_from_sd": true,
+    "note": "Rejected before flashing ota_1 and deleted from /sdcard/piranesi/apps/, leaving the 3 valid apps intact."
+  },
+  "non_reboot_sd_loads": [
+    {
+      "app": "piranesi-ble.bin",
+      "inactive_slot": "ota_1",
+      "inactive_project": "piranesi-ble",
+      "inactive_version": "7.0.0",
+      "sha256": "2d48771318c72f14d3f9e7c006781f20c55caa41e5a80eda540e4d9c66ac2257",
+      "uptime_pre_s": 2632,
+      "uptime_post_s": 2647,
+      "rebooted_host": false
+    },
+    {
+      "app": "piranesi-radar.bin",
+      "inactive_slot": "ota_1",
+      "inactive_project": "piranesi-radar",
+      "inactive_version": "7.0.0",
+      "sha256": "7fd2b8d414cfa2161a4fc430b78f4e5a30a7038652cef0ca29874dcc947fc231",
+      "uptime_pre_s": 385,
+      "uptime_post_s": 425,
+      "rebooted_host": false
+    }
+  ],
+  "operational_constraint_note": {
+    "event": "sd_load_task_failed on immediate post-seq=35 piranesi-sdr.bin restore",
+    "free_internal_dram_bytes": 13467,
+    "min_free_internal_dram_bytes": 2708,
+    "required_worker_stack_bytes": 8192,
+    "remediation": "Host reboot reclaimed internal DRAM (>= 20 KiB threshold for the 8 KiB sd_load_app worker stack), after which piranesi-sdr.bin v7.0.0 restored cleanly from /sdcard/piranesi/apps/ into ota_1 (last_stage_ok=true, sha256=bf9f87d3a157dfd2e596dd60f4310446098a6b4c7db27f9b3291cff199fd7877, cb_tripped=false, sd_apps_count=3, sd_data_count=3)."
+  },
+  "lossless_rf_data_recorder": {
+    "directory": "/sdcard/piranesi/sdr/",
+    "nvs_summary_ceiling_bytes": 1024,
+    "records": [
+      {
+        "seq": 34,
+        "app": "piranesi-ble",
+        "file": "seq_00034_ble.json",
+        "bytes": 1394,
+        "ratio_vs_nvs_1024b": 1.36,
+        "sha256": "0e99a7abc67850cbde9770a513e62c968e956e5464ee73a7b8debad61853d758",
+        "elapsed_ms": 75086,
+        "contents": "Full 40-ch db_logical_0_39, hits_logical_0_39, and 8 full RF silicon-fingerprint records (rf, ch, phy, type, len, t_us, snr, cfo_hz, cfo_ppm, h); zero MAC/AA/payload."
+      },
+      {
+        "seq": 35,
+        "app": "piranesi-radar",
+        "file": "seq_00035_ap80.json",
+        "bytes": 1118,
+        "ratio_vs_nvs_1024b": 1.09,
+        "sha256": "537712a2487b29aec41185bbfdf8475908feb641e87d6b418adf656e78daf234",
+        "elapsed_ms": 37608,
+        "contents": "Full 48-tap float dirty_db and clean_db, 4 resolved reflector peaks, SNR/coherence/xcoh/dt_ns/dppb/FWHM metrics; strict RFC-8259 JSON."
+      }
+    ],
+    "manifest_ndjson": {
+      "file": "manifest.ndjson",
+      "bytes": 171,
+      "sha256": "fac6228d7bcd55fbd0cdf988d53ac1acd8f9251bd8d2d129554b2564bfa77865",
+      "entries": [
+        {
+          "seq": 34,
+          "app": "piranesi-ble",
+          "file": "seq_00034_ble.json",
+          "bytes": 1394,
+          "ms": 75086
+        },
+        {
+          "seq": 35,
+          "app": "piranesi-radar",
+          "file": "seq_00035_ap80.json",
+          "bytes": 1118,
+          "ms": 37608
+        }
+      ]
+    }
+  }
+}

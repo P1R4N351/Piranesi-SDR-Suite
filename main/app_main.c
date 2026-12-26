@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: AGPL-3.0-or-later */
-/* Piranesi-SDR-Suite v5.0.0 entry point: fail-safe dual-OTA auto-return, NVS job dispatch
- * + xtal_ppb persistence, hard watchdog timer, NoRadar v1.1 (2-phase MTI), NoChronos v1.1
- * (5-MHz wideband LTE), No802154 (6-ch 40 MS/s Zigbee/Thread), 3-GSCN 5G NR + SIB1, and CLI. */
+/* Piranesi-SDR-Suite v7.0.0 entry point: fail-safe dual-OTA auto-return, SD app vault + lossless
+ * SD telemetry recorder, NVS job dispatch + xtal_ppb persistence, hard watchdog timer,
+ * NoRadar v1.2.1 (relative-jitter dual-80 MIMO), NoChronos v1.1, No802154, NoBLE, and CLI. */
 #include <inttypes.h>
 #include <stdbool.h>
 #include <stdint.h>
@@ -19,19 +19,39 @@
 #include "nvs.h"
 #include "nvs_flash.h"
 
+#include "esp_heap_caps.h"
 #include "sdr_os.h"
 #include "sdr_runner.h"
+#include "sdr_sd.h"
+#include "sdr_sd_model.h"
 #include "sdr_swap_nvs.h"
 
 #define CMD_MAX 96
+
+#if defined(SDR_PROFILE_BLE)
+#define SDR_APP_NAME "piranesi-ble"
+#elif defined(SDR_PROFILE_RADAR)
+#define SDR_APP_NAME "piranesi-radar"
+#else
+#define SDR_APP_NAME "piranesi-sdr"
+#endif
+
+static const char k_dual_ota_canary[] __attribute__((used)) = SDR_DUAL_OTA_CANARY;
 
 static sdr_run_result_t g_res;
 static bool g_stay_mode;
 static esp_timer_handle_t g_wd_timer;
 static const esp_partition_t *g_return_part;
 
-static void write_result_nvs(const sdr_run_result_t *res)
+static void write_result_nvs(sdr_run_result_t *res, bool save_sd)
 {
+	if (save_sd && sdr_sd_is_mounted()) {
+		uint32_t sd_b = 0u;
+		if (sdr_sd_save_run(res, SDR_APP_NAME, &sd_b, res->sd_file, sizeof(res->sd_file))) {
+			res->sd_saved = 1u;
+			res->sd_bytes = sd_b;
+		}
+	}
 	char json[SDR_LAST_JSON_MAX];
 	sdr_format_result_json(res, json, (int)sizeof(json));
 	nvs_handle_t h;
@@ -51,7 +71,7 @@ static void hard_timer_cb(void *arg)
 	if (g_res.reason[0] == '\0') {
 		strncpy(g_res.reason, "hard_timer", sizeof(g_res.reason) - 1);
 	}
-	write_result_nvs(&g_res);
+	write_result_nvs(&g_res, false);
 	if (g_return_part) {
 		(void)esp_ota_set_boot_partition(g_return_part);
 	}
@@ -138,7 +158,8 @@ static void read_line_with_idle(char *buf, size_t max_len)
 			    (esp_timer_get_time() - last_rx) > (int64_t)SDR_USB_IDLE_S * 1000000LL) {
 				printf("\n[SDR] USB idle timeout -> returning\n");
 				strncpy(g_res.reason, "usb_idle", sizeof(g_res.reason) - 1);
-				write_result_nvs(&g_res);
+				write_result_nvs(&g_res, false);
+				sdr_sd_unmount();
 				vTaskDelay(pdMS_TO_TICKS(100));
 				esp_restart();
 			}
@@ -172,15 +193,40 @@ static bool dispatch_cli(char *line)
 		while (*arg == ' ') arg++;
 	}
 	if (line[0] == '\0' || strcmp(line, "help") == 0) {
-		printf("Commands: help | status | selftest | spectrum <f0> <f1> [step] | chronos | radar [band] | aperture [band] | zigbee | 802154 | ble [41|66] | lora24 [elrs|lora|all] | dwell <mhz> <if> <bw> <sf> [s] | nr_scan [band] | droneid | shockburst | sband | dsn | corr <ppb> | stay | return\n");
+		printf("Commands: help | status | selftest | spectrum <f0> <f1> [step] | chronos | radar [band] | aperture [band] | zigbee | 802154 | ble [41|66] | lora24 [elrs|lora|all] | dwell <mhz> <if> <bw> <sf> [s] | nr_scan [band] | droneid | shockburst | sband | dsn | corr <ppb> | sd_apps | sd_load <app.bin> | iq_save <mhz> <16|40|80> | stay | return\n");
 	} else if (strcmp(line, "status") == 0) {
-		printf("[STATUS] v6.0.0 ready=%d freq=%" PRIu32 " corr=%" PRId32 " lte=%u zig=%" PRIu32 "/%" PRIu32 " ble=%" PRIu32 "/%" PRIu32 " nr=%" PRIu32 "/%" PRIu32
+		printf("[STATUS] %s v7.0.0 sd=%d ready=%d freq=%" PRIu32 " corr=%" PRId32 " lte=%u zig=%" PRIu32 "/%" PRIu32 " ble=%" PRIu32 "/%" PRIu32 " nr=%" PRIu32 "/%" PRIu32
 		       " sib1=%u l24=%" PRIu32 "/%" PRIu32 " did=%" PRIu32 " sb=%" PRIu32 " dsn=%" PRIu32 "\n",
-		       esp_sdr_ready ? 1 : 0, esp_sdr_get_freq(), esp_sdr_get_freq_corr_ppb(),
+		       SDR_APP_NAME, sdr_sd_is_mounted() ? 1 : 0, esp_sdr_ready ? 1 : 0, esp_sdr_get_freq(), esp_sdr_get_freq_corr_ppb(),
 		       (unsigned)g_res.lte_n, g_res.zig_sfd, g_res.zig_crc, g_res.ble_crc1m, g_res.ble_crc2m,
 		       g_res.nr_pts, g_res.nr_cells,
 		       (unsigned)g_res.nr_sib1, g_res.l24_caps, g_res.l24_pkts,
 		       g_res.did_hits, g_res.sb_hits, g_res.dsn_hits);
+	} else if (strcmp(line, "sd_apps") == 0) {
+		sdr_sd_list_apps();
+	} else if (strcmp(line, "sd_load") == 0 && arg) {
+		char err[48] = { 0 };
+		if (sdr_sd_stage_app(arg, err, sizeof(err))) {
+			printf("[SD] staged %s -> inactive slot\n", arg);
+		} else {
+			printf("[SD] stage failed: %s\n", err);
+		}
+	} else if (strcmp(line, "iq_save") == 0 && arg) {
+		uint32_t mhz = 2426u, rate = 40u;
+		(void)sscanf(arg, "%" PRIu32 " %" PRIu32, &mhz, &rate);
+		uint32_t *wbuf = (uint32_t *)heap_caps_malloc(
+			(size_t)(ESP_SDR_RX_SPAN_MAX + 2048U) * sizeof(uint32_t),
+			MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+		if (wbuf) {
+			const int got = sdr_capture_raw_words(mhz, rate, wbuf, ESP_SDR_RX_SPAN_MAX);
+			char fn[48] = { 0 };
+			if (got > 0 && sdr_sd_save_raw_iq(mhz, rate, wbuf, (size_t)got, fn, sizeof(fn))) {
+				printf("[SD] saved IQ %s (%d words)\n", fn, got);
+			} else {
+				printf("[SD] iq_save failed (got=%d)\n", got);
+			}
+			free(wbuf);
+		}
 	} else if (strcmp(line, "chronos") == 0) {
 		sdr_run_lte_chronos(0, &g_res);
 	} else if (strcmp(line, "radar") == 0) {
@@ -257,7 +303,8 @@ static void run_usb_cli(int64_t t_start)
 		if (!dispatch_cli(line)) break;
 	}
 	g_res.elapsed_ms = (uint32_t)((esp_timer_get_time() - t_start) / 1000LL);
-	write_result_nvs(&g_res);
+	write_result_nvs(&g_res, false);
+	sdr_sd_unmount();
 	vTaskDelay(pdMS_TO_TICKS(100));
 	esp_restart();
 }
@@ -274,6 +321,15 @@ static void run_autonomous(uint8_t mode, uint16_t dur_s, uint16_t band, int64_t 
 	const int64_t deadline = t_start + (int64_t)dur_s * 1000000LL;
 	if (mode == SDR_MODE_SELFTEST) {
 		sdr_run_selftest(&g_res);
+#if defined(SDR_PROFILE_BLE)
+	} else if (mode == SDR_MODE_LORA24_LORA || mode == SDR_MODE_LORA24_ALL) {
+		sdr_run_noble((band == 66u) ? 66u : 41u, deadline, &g_res);
+#elif defined(SDR_PROFILE_RADAR)
+	} else if (mode == SDR_MODE_LORA24_ELRS) {
+		sdr_run_noradar((band == 2u || band == 7u || band == 41u || band == 66u) ? band : 66u, deadline, &g_res);
+	} else if (mode == SDR_MODE_LORA24_ALL) {
+		sdr_run_noaperture((band == 2u || band == 7u || band == 41u || band == 66u) ? band : 66u, deadline, &g_res);
+#else
 	} else if (mode == SDR_MODE_LORA24_ELRS &&
 		   (band == 2u || band == 7u || band == 41u || band == 66u)) {
 		sdr_run_noradar(band, deadline, &g_res);
@@ -284,6 +340,7 @@ static void run_autonomous(uint8_t mode, uint16_t dur_s, uint16_t band, int64_t 
 	} else if (mode == SDR_MODE_LORA24_ALL &&
 		   (band == 2u || band == 7u || band == 41u || band == 66u)) {
 		sdr_run_noaperture(band, deadline, &g_res);
+#endif
 	} else if (mode == SDR_MODE_LORA24_ELRS || mode == SDR_MODE_LORA24_LORA ||
 		   mode == SDR_MODE_LORA24_ALL) {
 		sdr_run_lora24(mode, deadline, &g_res);
@@ -316,7 +373,8 @@ static void run_autonomous(uint8_t mode, uint16_t dur_s, uint16_t band, int64_t 
 		strncpy(g_res.reason, "done", sizeof(g_res.reason) - 1);
 	}
 	g_res.elapsed_ms = (uint32_t)((esp_timer_get_time() - t_start) / 1000LL);
-	write_result_nvs(&g_res);
+	write_result_nvs(&g_res, true);
+	sdr_sd_unmount();
 	vTaskDelay(pdMS_TO_TICKS(100));
 	esp_restart();
 }
@@ -325,8 +383,10 @@ void app_main(void)
 {
 	const int64_t t_start = esp_timer_get_time();
 	const esp_partition_t *running = NULL;
+	(void)k_dual_ota_canary;
 	sdr_os_init();
 	init_nvs_and_arm_return(&running);
+	(void)sdr_sd_mount();
 
 	uint8_t mode = SDR_MODE_USB;
 	uint16_t dur_s = SDR_DEF_DURATION_S, band = 7u;
@@ -348,9 +408,10 @@ void app_main(void)
 		sdr_set_saved_xtal_ppb(saved_ppb);
 	}
 
-	printf("\n[SDR] piranesi-sdr v6.0.0 | slot=%s return=%s | mode=%s(%" PRIu8 ") band=%u seq=%" PRIu32 " dur=%us saved_ppb=%ld\n",
-	       running ? running->label : "?", g_return_part ? g_return_part->label : "?",
-	       sdr_mode_name(mode), mode, (unsigned)band, seq, (unsigned)dur_s, (long)saved_ppb);
+	printf("\n[SDR] %s v7.0.0 | slot=%s return=%s sd=%d | mode=%s(%" PRIu8 ") band=%u seq=%" PRIu32 " dur=%us saved_ppb=%ld\n",
+	       SDR_APP_NAME, running ? running->label : "?", g_return_part ? g_return_part->label : "?",
+	       sdr_sd_is_mounted() ? 1 : 0, sdr_mode_name(mode), mode, (unsigned)band, seq, (unsigned)dur_s, (long)saved_ppb);
+	printf("[SDR] guard=%.32s\n", k_dual_ota_canary);
 	printf("[SDR] press ENTER or 'u' in 2s for USB CLI\n");
 	(void)fflush(stdout);
 

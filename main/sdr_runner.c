@@ -6,6 +6,7 @@
  * 3-GSCN crystal-disciplined 5G NR SSB/MIB+SIB1, NoLoRa-2.4, NoDroneID,
  * NoShockBurst, NoSBand (CCSDS), NoDSN (DC-notched v1.1), and 810 MHz spectrum survey. */
 #include "sdr_runner.h"
+#include "sdr_sd_model.h"
 #include "sdr_swap_nvs.h"
 
 #include <errno.h>
@@ -1794,10 +1795,10 @@ static void ble_accumulate_out(sdr_run_result_t *res, const noble_scan_out_t *ou
 		res->ble_ch_hits[c] = (uint16_t)(res->ble_ch_hits[c] +
 						 out->ch_crc1m[c] + out->ch_crc2m[c] + out->ch_dhop[c]);
 	}
-	for (uint8_t i = 0u; i < out->n_pkts && res->ble_pkt_n < 12u; i++) {
+	for (uint8_t i = 0u; i < out->n_pkts && res->ble_pkt_n < SDR_BLE_SD_MAX_PKTS; i++) {
 		res->ble_pkts[res->ble_pkt_n++] = out->pkts[i];
 	}
-	for (uint8_t i = 0u; i < out->n_hops && res->ble_hop_n < 4u; i++) {
+	for (uint8_t i = 0u; i < out->n_hops && res->ble_hop_n < SDR_BLE_SD_MAX_HOPS; i++) {
 		res->ble_hops[res->ble_hop_n++] = out->hops[i];
 	}
 }
@@ -1966,7 +1967,7 @@ void sdr_run_noaperture(uint16_t band, int64_t deadline_us, sdr_run_result_t *re
 	const int scan_n = (nb < 8) ? nb : 8;
 	const uint32_t ref_mhz = (nb > 0) ? buckets[0].mhz : 2147u;
 	res->ap_gain = (int16_t)lock_optimal_rx_gain(ref_mhz, ESP_SDR_RX_LPF_AUTO, &res->lte_rms);
-	const int64_t scan_end = esp_timer_get_time() + 45000000LL;
+	const int64_t scan_end = esp_timer_get_time() + 25000000LL;
 	const int64_t scan_dl = (deadline_us > 0 && deadline_us < scan_end) ? deadline_us : scan_end;
 	int nf = 0;
 	for (int i = 0; i < scan_n && nf < 6 && !time_expired(scan_dl); i++) {
@@ -1982,6 +1983,21 @@ void sdr_run_noaperture(uint16_t band, int64_t deadline_us, sdr_run_result_t *re
 				}
 			}
 			if (pair_ok) break;
+		}
+	}
+	/* Companion +-30.0 MHz direct probe once a single carrier is locked. */
+	if (nf == 1 && !time_expired(deadline_us)) {
+		static const int32_t deltas[2] = { 30000, -30000 };
+		const int32_t f_lo = (band == 2u) ? 1930000 : (band == 41u) ? 2496000 : (band == 7u) ? 2620000 : 2110000;
+		const int32_t f_hi = (band == 2u) ? 1990000 : (band == 41u) ? 2690000 : (band == 7u) ? 2690000 : 2180000;
+		const int64_t comp_dl = esp_timer_get_time() + 12000000LL;
+		const int64_t cd = (deadline_us > 0 && deadline_us < comp_dl) ? deadline_us : comp_dl;
+		(void)esp_sdr_set_freq_corr_ppb(found[0].ppb);
+		for (int d = 0; d < 2 && nf < 2 && !time_expired(cd); d++) {
+			const int32_t ck = found[0].khz + deltas[d];
+			if (ck < f_lo || ck > f_hi) continue;
+			nf = lte_scan_5mhz_window(lws, (uint32_t)(ck / 1000), 1, cache_buf,
+						  found, nf, 6, &res->lte_pts, cd, res);
 		}
 	}
 	int i1 = 0, i2 = -1;
@@ -2036,6 +2052,29 @@ void sdr_run_noaperture(uint16_t band, int64_t deadline_us, sdr_run_result_t *re
 
 	const uint32_t lo_khz = (uint32_t)((f1_khz + f2_khz) / 2);
 	(void)esp_sdr_set_freq_corr_ppb(ppb);
+	/* Calibrate 40 MS/s trigger-to-sample bias on locked carrier f1 before 80 MS/s CPI. */
+	uint64_t t_sf0_cal = t_sf0;
+	{
+		(void)lock_optimal_rx_gain((uint32_t)(f1_khz / 1000), 12, NULL);
+		(void)esp_sdr_set_freq_khz((uint32_t)f1_khz);
+		vTaskDelay(pdMS_TO_TICKS(2));
+		const uint64_t lead_cyc = (uint64_t)NORADAR_LEAD_40M * 6ULL;
+		uint64_t at_cal = t_sf0 - lead_cyc;
+		for (int w = 0; w < 512 && at_cal < sdr_cycles64() + 2ULL * SR_NR_CYC_MS; w++) {
+			at_cal += NORADAR_FRAME_10MS_CYC;
+		}
+		const int64_t wait_us = (int64_t)(at_cal - sdr_cycles64()) / 240LL - 800LL;
+		if (wait_us > 0) sdr_sleep_us((uint32_t)wait_us);
+		struct esp_sdr_rx_burst cal_b = { 0 };
+		uint64_t t0_cal = 0ULL;
+		if (esp_sdr_rx_capture_at(ESP_SDR_RATE_40MSPS, SR_WIN_SAMPS, &cal_b,
+					  at_cal, 15000U, &t0_cal) == 0 && cal_b.count >= 15300U) {
+			const int u0_cal = noradar_refine_cp_40m(cal_b.words, (int)cal_b.count,
+								 (int)NORADAR_LEAD_40M, 750);
+			t_sf0_cal = t_sf0 + (uint64_t)((int64_t)(u0_cal - (int)NORADAR_LEAD_40M) * 6LL +
+						       ((int64_t)t0_cal - (int64_t)at_cal));
+		}
+	}
 	res->ap_gain = (int16_t)lock_optimal_rx_gain(lo_khz / 1000u, 6, NULL);
 	(void)esp_sdr_set_freq_khz(lo_khz);
 	vTaskDelay(pdMS_TO_TICKS(2));
@@ -2062,7 +2101,7 @@ void sdr_run_noaperture(uint16_t band, int64_t deadline_us, sdr_run_result_t *re
 		strncpy(res->reason, "ap_oom_cpi", sizeof(res->reason) - 1);
 		return;
 	}
-	const uint16_t got = capture_ap80_cpi(pulses, NORADAR_AP_MAX_PULSES, t_sf0, ppb, deadline_us);
+	const uint16_t got = capture_ap80_cpi(pulses, NORADAR_AP_MAX_PULSES, t_sf0_cal, ppb, deadline_us);
 	(void)esp_sdr_rx_set_gain(ESP_SDR_RX_GAIN_AUTO);
 	(void)esp_sdr_rx_set_lpf(ESP_SDR_RX_LPF_AUTO);
 	if (got >= 16U) {
@@ -2253,7 +2292,7 @@ static void format_spectrum_json(const sdr_run_result_t *res, char *buf, int buf
 {
 	int off = snprintf(
 		buf, (size_t)buf_len,
-		"{\"ok\":%s,\"v\":\"6.0.0\",\"seq\":%" PRIu32 ",\"mode\":\"%s\",\"band\":%u"
+		"{\"ok\":%s,\"v\":\"7.0.0\",\"seq\":%" PRIu32 ",\"mode\":\"%s\",\"band\":%u"
 		",\"elapsed_ms\":%" PRIu32 ",\"spec\":{\"f0\":%u,\"step\":%u,\"n\":%u"
 		",\"gain\":%d,\"locked\":%u,\"min\":%.1f,\"max\":%.1f,\"peaks\":[",
 		res->ok ? "true" : "false", res->seq, sdr_mode_name(res->mode),
@@ -2277,7 +2316,7 @@ static void format_chronos_json(const sdr_run_result_t *res, char *buf, int buf_
 {
 	int off = snprintf(
 		buf, (size_t)buf_len,
-		"{\"ok\":%s,\"v\":\"6.0.0\",\"seq\":%" PRIu32 ",\"mode\":\"%s\",\"band\":%u"
+		"{\"ok\":%s,\"v\":\"7.0.0\",\"seq\":%" PRIu32 ",\"mode\":\"%s\",\"band\":%u"
 		",\"elapsed_ms\":%" PRIu32 ",\"chronos\":{\"pts\":%u,\"n\":%u"
 		",\"mean_ppb\":%" PRId32 ",\"std\":%.1f,\"drift\":%.2f"
 		",\"pss\":%.2f,\"sss\":%.2f,\"sh\":%u,\"vh\":%u,\"mt\":%u"
@@ -2307,7 +2346,7 @@ static void format_radar_json(const sdr_run_result_t *res, char *buf, int buf_le
 	const noradar_result_t *r = &res->radar;
 	int off = snprintf(
 		buf, (size_t)buf_len,
-		"{\"ok\":%s,\"v\":\"6.0.0\",\"seq\":%" PRIu32 ",\"mode\":\"%s\",\"band\":%u"
+		"{\"ok\":%s,\"v\":\"7.0.0\",\"seq\":%" PRIu32 ",\"mode\":\"%s\",\"band\":%u"
 		",\"elapsed_ms\":%" PRIu32 ",\"radar\":{\"khz\":%ld,\"pci\":%d,\"tdd\":%u"
 		",\"prb\":%u,\"p\":%u,\"ppb\":%ld,\"g\":%d,\"M\":%u,\"prf\":%.0f"
 		",\"snr\":%.1f,\"coh\":%.1f,\"sup\":%.1f,\"tau\":%.0f"
@@ -2342,7 +2381,7 @@ static void format_zigbee_json(const sdr_run_result_t *res, char *buf, int buf_l
 {
 	int off = snprintf(
 		buf, (size_t)buf_len,
-		"{\"ok\":%s,\"v\":\"6.0.0\",\"seq\":%" PRIu32 ",\"mode\":\"%s\",\"band\":%u"
+		"{\"ok\":%s,\"v\":\"7.0.0\",\"seq\":%" PRIu32 ",\"mode\":\"%s\",\"band\":%u"
 		",\"elapsed_ms\":%" PRIu32 ",\"zigbee\":{\"c40\":%u,\"c16\":%u"
 		",\"sfd\":%" PRIu32 ",\"crc\":%" PRIu32 ",\"g\":%d,\"ch_db\":[",
 		res->ok ? "true" : "false", res->seq, sdr_mode_name(res->mode),
@@ -2378,7 +2417,7 @@ static void format_ble_json(const sdr_run_result_t *res, char *buf, int buf_len)
 {
 	int off = snprintf(
 		buf, (size_t)buf_len,
-		"{\"ok\":%s,\"v\":\"6.0.0\",\"seq\":%" PRIu32 ",\"mode\":\"%s\",\"band\":%u"
+		"{\"ok\":%s,\"v\":\"7.0.0\",\"seq\":%" PRIu32 ",\"mode\":\"%s\",\"band\":%u"
 		",\"elapsed_ms\":%" PRIu32 ",\"ble\":{\"c80\":%u,\"sp\":%u,\"c40\":%u"
 		",\"m1\":%" PRIu32 ",\"m2\":%" PRIu32 ",\"dh\":%" PRIu32
 		",\"adv\":%" PRIu32 ",\"aux\":%" PRIu32 ",\"g\":%d,\"db\":[",
@@ -2420,9 +2459,9 @@ static void format_aperture_json(const sdr_run_result_t *res, char *buf, int buf
 	const noradar_ap_result_t *a = &res->ap;
 	int off = snprintf(
 		buf, (size_t)buf_len,
-		"{\"ok\":%s,\"v\":\"6.0.0\",\"seq\":%" PRIu32 ",\"mode\":\"%s\",\"band\":%u"
+		"{\"ok\":%s,\"v\":\"7.0.0\",\"seq\":%" PRIu32 ",\"mode\":\"%s\",\"band\":%u"
 		",\"elapsed_ms\":%" PRIu32 ",\"ap\":{\"f1\":%ld,\"f2\":%ld,\"p1\":%d,\"p2\":%d"
-		",\"ppb\":%ld,\"g\":%d,\"sp\":\"%u/%u\",\"M\":%u,\"dual\":%u"
+		",\"ppb\":%ld,\"g\":%d,\"sp\":\"%u/%u\",\"M\":%u,\"dual\":%u,\"xv\":%u"
 		",\"s1\":%.1f,\"s2\":%.1f,\"c1\":%.1f,\"c2\":%.1f,\"xc\":%.1f"
 		",\"dt\":%.1f,\"dppb\":%.1f,\"fs\":%.1f,\"fc\":%.1f,\"pk\":[",
 		res->ok ? "true" : "false", res->seq, sdr_mode_name(res->mode),
@@ -2430,11 +2469,14 @@ static void format_aperture_json(const sdr_run_result_t *res, char *buf, int buf
 		(long)res->ap_f1_khz, (long)res->ap_f2_khz,
 		(int)res->ap_pci1, (int)res->ap_pci2, (long)res->ap_ppb, (int)res->ap_gain,
 		(unsigned)res->ap_span80_ok, (unsigned)res->ap_span80_try,
-		(unsigned)a->pulses, a->dual_lock ? 1u : 0u,
-		(double)a->snr1_db, (double)a->snr2_db,
-		(double)a->coh1_db, (double)a->coh2_db, (double)a->xcoh_db,
-		(double)a->sync_dt_ns, (double)a->delta_ppb,
-		(double)a->fwhm_single_m, (double)a->fwhm_clean_m);
+		(unsigned)a->pulses, a->dual_lock ? 1u : 0u, a->xcoh_valid ? 1u : 0u,
+		(double)sdr_clamp_finite_db(a->snr1_db), (double)sdr_clamp_finite_db(a->snr2_db),
+		(double)sdr_clamp_finite_db(a->coh1_db), (double)sdr_clamp_finite_db(a->coh2_db),
+		(double)sdr_clamp_finite_db(a->xcoh_db),
+		(double)(isfinite(a->sync_dt_ns) ? a->sync_dt_ns : 0.0f),
+		(double)(isfinite(a->delta_ppb) ? a->delta_ppb : 0.0f),
+		(double)(isfinite(a->fwhm_single_m) ? a->fwhm_single_m : 0.0f),
+		(double)(isfinite(a->fwhm_clean_m) ? a->fwhm_clean_m : 0.0f));
 	for (uint8_t i = 0u; i < a->n_peaks && off < buf_len - 230; i++) {
 		off += snprintf(buf + off, (size_t)(buf_len - off), "%s[%.1f,%.1f]",
 				i ? "," : "", (double)a->peaks[i].range_m, (double)a->peaks[i].rel_db);
@@ -2450,36 +2492,79 @@ static void format_aperture_json(const sdr_run_result_t *res, char *buf, int buf
 	if (off < buf_len - 4) (void)snprintf(buf + off, (size_t)(buf_len - off), "\"}}");
 }
 
+int sdr_capture_raw_words(uint32_t mhz, uint32_t rate_msps, uint32_t *dst, size_t max_words)
+{
+	if (!dst || max_words < 4096u || !sdr_radio_ensure_init()) return -1;
+	const enum esp_sdr_rate rate = (rate_msps >= 80u) ? ESP_SDR_RATE_80MSPS
+				       : (rate_msps >= 40u) ? ESP_SDR_RATE_40MSPS
+							    : ESP_SDR_RATE_16MSPS;
+	if (esp_sdr_set_freq(mhz) != 0) return -2;
+	(void)esp_sdr_rx_set_gain(48);
+	(void)esp_sdr_rx_set_lpf((rate_msps >= 80u) ? 0 : (rate_msps >= 40u) ? 12 : ESP_SDR_RX_LPF_AUTO);
+	vTaskDelay(pdMS_TO_TICKS(2));
+	struct esp_sdr_rx_span sp = { 0 };
+	const size_t want = (max_words < ESP_SDR_RX_SPAN_MAX) ? max_words : ESP_SDR_RX_SPAN_MAX;
+	if (esp_sdr_rx_capture_span_at(rate, (uint32_t)want, 0u, 0u, NULL, NULL, &sp) == 0 && sp.count >= 1024u) {
+		const uint32_t n = (sp.count < want) ? sp.count : (uint32_t)want;
+		esp_sdr_rx_span_copy(&sp, 0u, n, dst);
+		return (int)n;
+	}
+	return -3;
+}
+
+static void append_sd_json_suffix(const sdr_run_result_t *res, char *buf, int buf_len)
+{
+	const size_t len = strlen(buf);
+	if (len < 2u || buf[len - 1u] != '}' || buf_len <= (int)len + 8) return;
+	char extra[96];
+	int elen = 0;
+	if (res->sd_saved) {
+		elen = snprintf(extra, sizeof(extra), ",\"sd\":1,\"sd_file\":\"%s\",\"sd_b\":%" PRIu32 "}",
+				res->sd_file, res->sd_bytes);
+	} else {
+		elen = snprintf(extra, sizeof(extra), ",\"sd\":0}");
+	}
+	if (elen > 0 && (len - 1u) + (size_t)elen + 1u <= (size_t)buf_len) {
+		memcpy(buf + (len - 1u), extra, (size_t)elen + 1u);
+	}
+}
+
 void sdr_format_result_json(const sdr_run_result_t *res, char *buf, int buf_len)
 {
 	if (buf_len <= 0) return;
 	if (res->spec_n > 0u) {
 		format_spectrum_json(res, buf, buf_len);
+		append_sd_json_suffix(res, buf, buf_len);
 		return;
 	}
 	if (res->chronos_active) {
 		format_chronos_json(res, buf, buf_len);
+		append_sd_json_suffix(res, buf, buf_len);
 		return;
 	}
 	if (res->radar_active) {
 		format_radar_json(res, buf, buf_len);
+		append_sd_json_suffix(res, buf, buf_len);
 		return;
 	}
 	if (res->zig_active) {
 		format_zigbee_json(res, buf, buf_len);
+		append_sd_json_suffix(res, buf, buf_len);
 		return;
 	}
 	if (res->ble_active) {
 		format_ble_json(res, buf, buf_len);
+		append_sd_json_suffix(res, buf, buf_len);
 		return;
 	}
 	if (res->ap_active) {
 		format_aperture_json(res, buf, buf_len);
+		append_sd_json_suffix(res, buf, buf_len);
 		return;
 	}
 	int off = snprintf(
 		buf, (size_t)buf_len,
-		"{\"ok\":%s,\"v\":\"6.0.0\",\"seq\":%" PRIu32 ",\"mode\":\"%s\",\"band\":%u"
+		"{\"ok\":%s,\"v\":\"7.0.0\",\"seq\":%" PRIu32 ",\"mode\":\"%s\",\"band\":%u"
 		",\"elapsed_ms\":%" PRIu32 ",\"xtal_ppb\":%" PRId32
 		",\"l24_caps\":%" PRIu32 ",\"l24_pkts\":%" PRIu32
 		",\"nr_pts\":%" PRIu32 ",\"nr_cells\":%" PRIu32 ",\"nr_mib\":%u,\"nr_sib1\":%u"
@@ -2513,4 +2598,5 @@ void sdr_format_result_json(const sdr_run_result_t *res, char *buf, int buf_len)
 			       ",\"usb\":%s,\"reason\":\"%s\"}",
 			       res->usb ? "true" : "false", res->reason);
 	}
+	append_sd_json_suffix(res, buf, buf_len);
 }

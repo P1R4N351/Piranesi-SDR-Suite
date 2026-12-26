@@ -1092,6 +1092,14 @@ static void run_clean_1d(noradar_ap_ws_t *ws, float b_total_hz, float dr_m,
 	}
 }
 
+static float clamp_finite_db(float v)
+{
+	if (!isfinite(v)) return -99.0f;
+	if (v < -99.0f) return -99.0f;
+	if (v > 99.0f) return 99.0f;
+	return v;
+}
+
 bool noradar_process_dual80_cpi(const noradar_ap_pulse_t *pulses, uint16_t n_pulses,
 				int pci1, int nprb1, float if1_hz,
 				int pci2, int nprb2, float if2_hz,
@@ -1112,6 +1120,7 @@ bool noradar_process_dual80_cpi(const noradar_ap_pulse_t *pulses, uint16_t n_pul
 
 	const int u0 = refine_cp_80m(pulses[0].s0, (int)NORADAR_AP_S0_LEN,
 				     (int)NORADAR_LEAD_80M, 240, if1_hz);
+	const int32_t base_err_cyc = pulses[0].timing_err_cyc;
 	memset(ws->h1_avg, 0, (size_t)(2 * n1) * sizeof(float));
 	memset(ws->h2_avg, 0, (size_t)(2 * n2) * sizeof(float));
 	float inc1 = 0.0f, inc2 = 0.0f, prev_p1 = 0.0f, prev_p2 = 0.0f;
@@ -1119,7 +1128,7 @@ bool noradar_process_dual80_cpi(const noradar_ap_pulse_t *pulses, uint16_t n_pul
 	float dphi12[NORADAR_AP_MAX_PULSES];
 	for (uint16_t m = 0U; m < M; m++) {
 		const int ns = (m & 1U) ? 10 : 0;
-		const float jit = (float)pulses[m].timing_err_cyc * (80.0f / 240.0f);
+		const float jit = (float)(pulses[m].timing_err_cyc - base_err_cyc) * (80.0f / 240.0f);
 		gen_crs_port(ns, 0, 0, pci1, nprb1, ws->gold, ws->ref, ws->kpos);
 		extract_crs_80m(pulses[m].s0, (int)NORADAR_AP_S0_LEN, (float)u0 - jit,
 				if1_hz, cfo_init_hz, nprb1, ws->ref, ws->kpos, ws->h1[m]);
@@ -1170,8 +1179,24 @@ bool noradar_process_dual80_cpi(const noradar_ap_pulse_t *pulses, uint16_t n_pul
 		ws->h2_avg[2 * i] /= (float)M; ws->h2_avg[2 * i + 1] /= (float)M;
 		coh_p2 += ws->h2_avg[2 * i] * ws->h2_avg[2 * i] + ws->h2_avg[2 * i + 1] * ws->h2_avg[2 * i + 1];
 	}
-	res->coh1_db = 10.0f * log10f((coh_p1 * (float)M) / (inc1 / (float)M + 1e-15f) + 1e-9f);
-	res->coh2_db = 10.0f * log10f((coh_p2 * (float)M) / (inc2 / (float)M + 1e-15f) + 1e-9f);
+	if (inc1 <= 1e-12f || inc2 <= 1e-12f || coh_p1 <= 1e-15f || coh_p2 <= 1e-15f) {
+		res->coh1_db = -90.0f;
+		res->coh2_db = -90.0f;
+		res->xcoh_db = -90.0f;
+		res->xcoh_valid = false;
+		res->snr1_db = -99.0f;
+		res->snr2_db = -99.0f;
+		res->sync_dt_ns = 0.0f;
+		res->dual_lock = false;
+		for (int t = 0; t < NORADAR_AP_TAPS; t++) {
+			res->dirty_db[t] = -45.0f;
+			res->clean_db[t] = -45.0f;
+		}
+		res->ok = true;
+		return true;
+	}
+	res->coh1_db = clamp_finite_db(10.0f * log10f((coh_p1 * (float)M) / (inc1 / (float)M + 1e-15f) + 1e-9f));
+	res->coh2_db = clamp_finite_db(10.0f * log10f((coh_p2 * (float)M) / (inc2 / (float)M + 1e-15f) + 1e-9f));
 	res->cfo1_hz = cfo_init_hz + (dp1_sum / (float)(M - 1U)) * prf_hz / NR_TWO_PI;
 	res->cfo2_hz = cfo_init_hz + (dp2_sum / (float)(M - 1U)) * prf_hz / NR_TWO_PI;
 	res->delta_ppb = (res->cfo2_hz - res->cfo1_hz) * 1e9f / 2147.5e6f;
@@ -1184,11 +1209,12 @@ bool noradar_process_dual80_cpi(const noradar_ap_pulse_t *pulses, uint16_t n_pul
 		xr += cosf(a); xi += sinf(a);
 	}
 	const float xc_mag2 = (xr * xr + xi * xi) / ((float)M * (float)M);
-	res->xcoh_db = 10.0f * log10f((float)M * xc_mag2 + 1e-9f);
+	res->xcoh_db = clamp_finite_db(10.0f * log10f((float)M * xc_mag2 + 1e-9f));
+	res->xcoh_valid = (res->coh1_db >= 6.0f && res->coh2_db >= 6.0f);
 
 	const float tau1_ns = est_delay_ns_90k(ws->h1_avg, n1);
 	const float tau2_ns = est_delay_ns_90k(ws->h2_avg, n2);
-	res->sync_dt_ns = tau2_ns - tau1_ns;
+	res->sync_dt_ns = isfinite(tau2_ns - tau1_ns) ? (tau2_ns - tau1_ns) : 0.0f;
 
 	/* Jointly phase-referenced Carrier 1 (using Carrier 2's RX LO phase p2 - dw*m)
 	 * preserves exact inter-carrier multipath phase -2*pi*f_abs*tau when xcoh >= 14 dB. */
@@ -1241,7 +1267,9 @@ bool noradar_process_dual80_cpi(const noradar_ap_pulse_t *pulses, uint16_t n_pul
 		ws->single_p[t] = ws->grid[2 * bi] * ws->grid[2 * bi] + ws->grid[2 * bi + 1] * ws->grid[2 * bi + 1];
 		if (t >= NORADAR_AP_TAPS - 8) ttail += ws->single_p[t];
 	}
-	res->snr2_db = 10.0f * log10f(dp2_max / (ttail / 8.0f + 1e-15f));
+	res->snr2_db = (dp2_max > 1e-15f)
+			       ? clamp_finite_db(10.0f * log10f(dp2_max / (ttail / 8.0f + 1e-15f)))
+			       : -99.0f;
 	res->fwhm_single_m = measure_fwhm_m(ws->single_p, NORADAR_AP_TAPS, res->range_res_m);
 
 	/* Estimate snr1_db on Carrier 1 around its own direct-path peak. */
@@ -1259,8 +1287,10 @@ bool noradar_process_dual80_cpi(const noradar_ap_pulse_t *pulses, uint16_t n_pul
 		const int bi = (d1 + t) & mask;
 		t1tail += ws->grid[2 * bi] * ws->grid[2 * bi] + ws->grid[2 * bi + 1] * ws->grid[2 * bi + 1];
 	}
-	res->snr1_db = 10.0f * log10f(dp1_max / (t1tail / 8.0f + 1e-15f));
-	res->dual_lock = (res->coh1_db >= 8.0f && res->coh2_db >= 8.0f &&
+	res->snr1_db = (dp1_max > 1e-15f)
+			       ? clamp_finite_db(10.0f * log10f(dp1_max / (t1tail / 8.0f + 1e-15f)))
+			       : -99.0f;
+	res->dual_lock = (res->xcoh_valid && res->coh1_db >= 8.0f && res->coh2_db >= 8.0f &&
 			  res->snr1_db >= 5.5f && res->snr2_db >= 5.5f);
 
 	/* Use joint-phase Carrier 1 when phase-coherent (xcoh >= 14 dB); remove common tau0. */
