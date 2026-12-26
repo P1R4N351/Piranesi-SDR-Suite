@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: AGPL-3.0-or-later */
-/* Piranesi-SDR-Suite v4.0.0 entry point: fail-safe dual-OTA auto-return, NVS job dispatch,
- * hard watchdog timer, NoRadar passive cellular bistatic radar, NoChronos atomic clock metrology,
- * crystal-disciplined 5G NR + SIB1, Frontiers 1-6 RX, 810 MHz spectrum, and USB/UART CLI. */
+/* Piranesi-SDR-Suite v5.0.0 entry point: fail-safe dual-OTA auto-return, NVS job dispatch
+ * + xtal_ppb persistence, hard watchdog timer, NoRadar v1.1 (2-phase MTI), NoChronos v1.1
+ * (5-MHz wideband LTE), No802154 (6-ch 40 MS/s Zigbee/Thread), 3-GSCN 5G NR + SIB1, and CLI. */
 #include <inttypes.h>
 #include <stdbool.h>
 #include <stdint.h>
@@ -88,13 +88,15 @@ static void init_nvs_and_arm_return(const esp_partition_t **running_out)
 }
 
 static void load_and_disarm_job(uint8_t *mode_out, uint16_t *dur_out, uint16_t *band_out,
-				uint32_t *seq_out)
+				uint32_t *seq_out, int32_t *saved_ppb_out)
 {
 	uint32_t magic = 0u, seq = 0u;
 	uint8_t mode = SDR_MODE_USB;
 	uint16_t dur = SDR_DEF_DURATION_S, band = 7u;
+	int32_t saved_ppb = 0;
 	nvs_handle_t h;
 	if (nvs_open(SDR_SWAP_NS, NVS_READWRITE, &h) == ESP_OK) {
+		(void)nvs_get_i32(h, SDR_KEY_XTAL_PPB, &saved_ppb);
 		(void)nvs_get_u32(h, SDR_KEY_JOB_MAGIC, &magic);
 		if (magic == SDR_SWAP_JOB_MAGIC) {
 			(void)nvs_get_u8(h, SDR_KEY_MODE, &mode);
@@ -112,6 +114,7 @@ static void load_and_disarm_job(uint8_t *mode_out, uint16_t *dur_out, uint16_t *
 	*dur_out = dur;
 	*band_out = band;
 	*seq_out = seq;
+	if (saved_ppb_out) *saved_ppb_out = saved_ppb;
 }
 
 static bool poll_usb_trigger(int wait_ms)
@@ -169,12 +172,12 @@ static bool dispatch_cli(char *line)
 		while (*arg == ' ') arg++;
 	}
 	if (line[0] == '\0' || strcmp(line, "help") == 0) {
-		printf("Commands: help | status | selftest | spectrum <f0> <f1> [step] | chronos | radar [band] | lora24 [elrs|lora|all] | dwell <mhz> <if> <bw> <sf> [s] | nr_scan [band] | droneid | shockburst | sband | dsn | corr <ppb> | stay | return\n");
+		printf("Commands: help | status | selftest | spectrum <f0> <f1> [step] | chronos | radar [band] | zigbee | 802154 | lora24 [elrs|lora|all] | dwell <mhz> <if> <bw> <sf> [s] | nr_scan [band] | droneid | shockburst | sband | dsn | corr <ppb> | stay | return\n");
 	} else if (strcmp(line, "status") == 0) {
-		printf("[STATUS] v4.0.0 ready=%d freq=%" PRIu32 " corr=%" PRId32 " lte=%u nr=%" PRIu32 "/%" PRIu32
+		printf("[STATUS] v5.0.0 ready=%d freq=%" PRIu32 " corr=%" PRId32 " lte=%u zig=%" PRIu32 "/%" PRIu32 " nr=%" PRIu32 "/%" PRIu32
 		       " sib1=%u l24=%" PRIu32 "/%" PRIu32 " did=%" PRIu32 " sb=%" PRIu32 " dsn=%" PRIu32 "\n",
 		       esp_sdr_ready ? 1 : 0, esp_sdr_get_freq(), esp_sdr_get_freq_corr_ppb(),
-		       (unsigned)g_res.lte_n, g_res.nr_pts, g_res.nr_cells,
+		       (unsigned)g_res.lte_n, g_res.zig_sfd, g_res.zig_crc, g_res.nr_pts, g_res.nr_cells,
 		       (unsigned)g_res.nr_sib1, g_res.l24_caps, g_res.l24_pkts,
 		       g_res.did_hits, g_res.sb_hits, g_res.dsn_hits);
 	} else if (strcmp(line, "chronos") == 0) {
@@ -182,6 +185,9 @@ static bool dispatch_cli(char *line)
 	} else if (strcmp(line, "radar") == 0) {
 		const uint16_t b = (arg && arg[0]) ? (uint16_t)atoi(arg) : 66u;
 		sdr_run_noradar(b, 0, &g_res);
+	} else if (strcmp(line, "zigbee") == 0 || strcmp(line, "802154") == 0) {
+		const uint16_t b = (arg && arg[0]) ? (uint16_t)atoi(arg) : 2u;
+		sdr_run_no802154(b, 0, &g_res);
 	} else if (strcmp(line, "spectrum") == 0) {
 		uint32_t f0 = 1842u, f1 = 2246u, step = 2u;
 		if (arg) (void)sscanf(arg, "%" PRIu32 " %" PRIu32 " %" PRIu32, &f0, &f1, &step);
@@ -264,6 +270,9 @@ static void run_autonomous(uint8_t mode, uint16_t dur_s, uint16_t band, int64_t 
 	} else if (mode == SDR_MODE_LORA24_ELRS &&
 		   (band == 2u || band == 7u || band == 41u || band == 66u)) {
 		sdr_run_noradar(band, deadline, &g_res);
+	} else if (mode == SDR_MODE_LORA24_LORA &&
+		   (band == 2u || band == 7u || band == 41u || band == 66u)) {
+		sdr_run_no802154(band, deadline, &g_res);
 	} else if (mode == SDR_MODE_LORA24_ELRS || mode == SDR_MODE_LORA24_LORA ||
 		   mode == SDR_MODE_LORA24_ALL) {
 		sdr_run_lora24(mode, deadline, &g_res);
@@ -311,7 +320,8 @@ void app_main(void)
 	uint8_t mode = SDR_MODE_USB;
 	uint16_t dur_s = SDR_DEF_DURATION_S, band = 7u;
 	uint32_t seq = 0u;
-	load_and_disarm_job(&mode, &dur_s, &band, &seq);
+	int32_t saved_ppb = 0;
+	load_and_disarm_job(&mode, &dur_s, &band, &seq, &saved_ppb);
 
 	memset(&g_res, 0, sizeof(g_res));
 	g_res.seq = seq;
@@ -322,10 +332,14 @@ void app_main(void)
 	g_res.best_kssb = -1;
 	g_res.sib1_mcc = -1;
 	g_res.sib1_mnc = -1;
+	if (saved_ppb != 0 && labs(saved_ppb) <= 30000) {
+		g_res.xtal_ppb = saved_ppb;
+		sdr_set_saved_xtal_ppb(saved_ppb);
+	}
 
-	printf("\n[SDR] piranesi-sdr v4.0.0 | slot=%s return=%s | mode=%s(%" PRIu8 ") band=%u seq=%" PRIu32 " dur=%us\n",
+	printf("\n[SDR] piranesi-sdr v5.0.0 | slot=%s return=%s | mode=%s(%" PRIu8 ") band=%u seq=%" PRIu32 " dur=%us saved_ppb=%ld\n",
 	       running ? running->label : "?", g_return_part ? g_return_part->label : "?",
-	       sdr_mode_name(mode), mode, (unsigned)band, seq, (unsigned)dur_s);
+	       sdr_mode_name(mode), mode, (unsigned)band, seq, (unsigned)dur_s, (long)saved_ppb);
 	printf("[SDR] press ENTER or 'u' in 2s for USB CLI\n");
 	(void)fflush(stdout);
 

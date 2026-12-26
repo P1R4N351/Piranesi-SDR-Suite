@@ -1,24 +1,24 @@
 {
-  "schema": "piranesi.sdr-campaign/v4",
-  "firmware_version": "4.0.0",
-  "ota_sweeps_completed": 23,
-  "ota_auto_returns": 23,
+  "schema": "piranesi.sdr-campaign/v5",
+  "firmware_version": "5.0.0",
+  "ota_sweeps_completed": 30,
+  "ota_auto_returns": 31,
   "circuit_breaker_trips": 0,
   "builds": {
     "sensecap_watcher": {
-      "bin_bytes": 357552,
-      "bin_hex": "0x574b0",
+      "bin_bytes": 367120,
+      "bin_hex": "0x59a10",
       "ota_slot_bytes": 6291456,
-      "free_pct": 94.3,
-      "sha256": "fdd6584d20ec607b030fd9cbfdbf2461c5676ec2bccdcc7a32c5136cbff52bf9",
+      "free_pct": 94.2,
+      "sha256": "10b800ab32901d90ca11149e4627a607ec366d9946cb26237420c31709e1875e",
       "no_tx_cmake": "PASS"
     },
     "m5sticks3": {
-      "bin_bytes": 357344,
-      "bin_hex": "0x573e0",
+      "bin_bytes": 366944,
+      "bin_hex": "0x59960",
       "ota_slot_bytes": 3145728,
-      "free_pct": 88.6,
-      "sha256": "fe0a529367e9fb88067587523d0d105e274f326d102f50d18e30600c6e50622e",
+      "free_pct": 88.3,
+      "sha256": "d5b746e86c742991df2d794488595f70bccb37048b1d6aedc4b55aa75997924a",
       "no_tx_cmake": "PASS"
     }
   },
@@ -837,6 +837,444 @@
       "dsn_pk_snr": 0,
       "usb": false,
       "reason": "done"
+    },
+    {
+      "ok": true,
+      "v": "5.0.0",
+      "seq": 24,
+      "mode": "all",
+      "band": 41,
+      "elapsed_ms": 95037,
+      "chronos": {
+        "pts": 18,
+        "n": 0,
+        "mean_ppb": 0,
+        "std": 0,
+        "drift": 0,
+        "pss": 0.72,
+        "sss": 0.57,
+        "sh": 2,
+        "vh": 0,
+        "mt": 0,
+        "bkhz": 2132500,
+        "bpci": 94,
+        "g": 52,
+        "rms": 13.9,
+        "cells": []
+      },
+      "phase": "v5.0.0-pre-fix"
+    },
+    {
+      "ok": true,
+      "v": "5.0.0",
+      "seq": 25,
+      "mode": "lora24_elrs",
+      "band": 2,
+      "elapsed_ms": 75053,
+      "radar": {
+        "khz": 0,
+        "pci": -1,
+        "tdd": 0,
+        "prb": 0,
+        "p": 0,
+        "ppb": 0,
+        "g": 0,
+        "M": 0,
+        "prf": 0,
+        "snr": 0,
+        "coh": 0,
+        "sup": 0,
+        "tau": 0,
+        "mimo": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "rmin": 0,
+        "rmax": 0,
+        "pk": [],
+        "pdp": "000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+        "rd": "00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "phase": "v5.0.0-pre-fix"
+    },
+    {
+      "ok": false,
+      "v": "5.0.0",
+      "seq": 26,
+      "phase": "v5.0.0-pre-fix",
+      "mode": "lora24_lora",
+      "band": 2,
+      "cb_tripped": true,
+      "auto_returned": true,
+      "reason": "panic_code_4_span_seam_overflow"
+    },
+    {
+      "ok": true,
+      "v": "5.0.0",
+      "seq": 26,
+      "mode": "lora24_lora",
+      "band": 2,
+      "elapsed_ms": 74449,
+      "zigbee": {
+        "c40": 60,
+        "c16": 120,
+        "sfd": 0,
+        "crc": 0,
+        "g": 48,
+        "ch_db": [
+          -31,
+          -33,
+          -33,
+          -34,
+          -36,
+          -32,
+          -26,
+          -27,
+          -29,
+          -34,
+          -34,
+          -28,
+          -31,
+          -37,
+          -37,
+          -35
+        ],
+        "ch_sfd": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "ch_crc": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "pkts": []
+      },
+      "phase": "v5.0.0"
+    },
+    {
+      "ok": true,
+      "v": "5.0.0",
+      "seq": 27,
+      "mode": "all",
+      "band": 41,
+      "elapsed_ms": 95006,
+      "chronos": {
+        "pts": 90,
+        "n": 3,
+        "mean_ppb": -6506,
+        "std": 284.1,
+        "drift": 1.75,
+        "pss": 0.95,
+        "sss": 0.8,
+        "sh": 4,
+        "vh": 3,
+        "mt": 14,
+        "bkhz": 2162500,
+        "bpci": 94,
+        "g": 44,
+        "rms": 22.2,
+        "cells": [
+          [
+            2132500,
+            94,
+            0,
+            0,
+            0,
+            -1,
+            6.7,
+            -6703
+          ],
+          [
+            1937500,
+            415,
+            0,
+            75,
+            2,
+            885,
+            2.2,
+            -6180
+          ],
+          [
+            2162500,
+            94,
+            0,
+            0,
+            0,
+            -1,
+            12.4,
+            -6634
+          ]
+        ]
+      },
+      "phase": "v5.0.0"
+    },
+    {
+      "ok": true,
+      "v": "5.0.0",
+      "seq": 28,
+      "mode": "lora24_elrs",
+      "band": 66,
+      "elapsed_ms": 85057,
+      "radar": {
+        "khz": 2162500,
+        "pci": 94,
+        "tdd": 0,
+        "prb": 0,
+        "p": 0,
+        "ppb": -6564,
+        "g": 52,
+        "M": 0,
+        "prf": 0,
+        "snr": 0,
+        "coh": 0,
+        "sup": 0,
+        "tau": 0,
+        "mimo": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "rmin": 0,
+        "rmax": 0,
+        "pk": [],
+        "pdp": "000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+        "rd": "00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "phase": "v5.0.0"
+    },
+    {
+      "ok": true,
+      "v": "5.0.0",
+      "seq": 29,
+      "mode": "nr_scan",
+      "band": 0,
+      "elapsed_ms": 120017,
+      "xtal_ppb": -6623,
+      "l24_caps": 0,
+      "l24_pkts": 0,
+      "nr_pts": 1802,
+      "nr_cells": 0,
+      "nr_mib": 0,
+      "nr_sib1": 0,
+      "best_pss": 0.122,
+      "best_khz": 2625850,
+      "best_pci": -1,
+      "best_sfn": -1,
+      "best_kssb": -1,
+      "best_snr": 0,
+      "best_cfo": 0,
+      "did_caps": 0,
+      "did_hits": 0,
+      "sb_caps": 0,
+      "sb_hits": 0,
+      "sband_caps": 0,
+      "sband_hits": 0,
+      "dsn_caps": 0,
+      "dsn_hits": 0,
+      "dsn_pk_mhz": 0,
+      "dsn_pk_snr": 0,
+      "usb": false,
+      "reason": "done",
+      "phase": "v5.0.0"
+    },
+    {
+      "ok": true,
+      "v": "5.0.0",
+      "seq": 30,
+      "mode": "lora24_elrs",
+      "band": 66,
+      "elapsed_ms": 121867,
+      "radar": {
+        "khz": 2162500,
+        "pci": 94,
+        "tdd": 0,
+        "prb": 25,
+        "p": 1,
+        "ppb": -6618,
+        "g": 52,
+        "M": 128,
+        "prf": 200,
+        "snr": 11.3,
+        "coh": 20.6,
+        "sup": 4.3,
+        "tau": 376,
+        "mimo": [
+          0,
+          -99,
+          -99,
+          -99
+        ],
+        "rmin": -131.3,
+        "rmax": 8.4,
+        "pk": [
+          [
+            65,
+            51.6,
+            11.3
+          ]
+        ],
+        "pdp": "fefffcf4e8d5b88497b6c6cfd5d9dbdbdad6d0c8bbaa9373463b5b7891a8bac9d4dce0e1ded7ccbcaba09f9e9b9eacbb",
+        "rd": "e9eaf1e9e9dfece700e8ece8e6f1e8eaf3f1f2f3f5eaf5f500f1ece9e9f1f0e0f8f7f7f5f6f5f7fc00f5f3f4e5f1f6effaf7f7f3f5f9f6fe00f5f3f8f3eef7f5f9f3f6eceef9f0fc00f1ecf7f5eff6f5f1eaf4e9eff5eeef00f1e2f5f3f2eff0e8e8f4ebecebf6f800f6eaf4f6f3ecf1f3ebf6e7e6e0f6ff00f5edf4faf0ecf2f6eff6ecdbe5f1ff00ebeceffaece8f3f7f3f4f4e3e8eafa00f2eaeaf5f0e0eef4f4f6f4e4e9e9eb00faebf6f0f3def4e7f3f4eee4eae6df00fbeef8f4f3ddf6e6f0ece7ece9dae900f7f2f5f3ebd8f5f1edebecf3e9e3eb00f7f5ece9e9dcf1f3e2f1eef5f0f0ea00f7f5eff0f0e8eff2edf2ebf4f5f6df00f3f0eff1eef1ee"
+      },
+      "phase": "v5.0.0"
     }
-  ]
+  ],
+  "ota_sweeps_attempted": 31,
+  "ota_clean_completions": 30,
+  "circuit_breaker_trips_total": 1,
+  "circuit_breaker_trips_v5_final": 0,
+  "circuit_breaker_note": "1 pre-fix CB trip caught on seq=26 (No802154 span seam overflow, panic code 4, clean auto-return to ota_1). After fixing and clearing CB (resetting expected_seq 26 -> 25), 5/5 fixed v5.0.0 sweeps (device seq=26..30) returned cleanly with 0 CB trips.",
+  "noradar_v1_1_host_verification": {
+    "version": "1.1.0",
+    "delta27_control_v1_0_4": "FAIL (expected): supp=14.3 dB | peak0: R=39.0m fD=-100.00Hz SNR=30.7dB (exit 134)",
+    "candidate_v1_1_0": "PASS: coh=21.1dB supp=26.7dB | peak0: R=104.1m fD=+18.75Hz SNR=31.4dB (0 peaks |fD|>=95 Hz)"
+  },
+  "no802154_v1_0_host_verification": {
+    "version": "1.0.0",
+    "compiler_flags": "-std=c11 -O2 -Wall -Wextra -Werror -Wconversion -Wno-sign-conversion",
+    "simultaneous_16m_3ch": "3/3 CRC-16 (Ch 11/12/13, CFO +38/-24/+61 kHz, max err 13 Hz)",
+    "collision_40m_6ch": "4/4 CRC-16 (Ch 11/13/15/16 concurrent, 0 bleed on Ch 12/14)",
+    "fault_injections": "6/6 PASS",
+    "max_xtensa_stack_bytes": 160
+  },
+  "object_sizes_watcher_v5": {
+    "objects": {
+      "app_main.c.obj": {
+        "text": 4588,
+        "data": 0,
+        "bss": 1777
+      },
+      "sdr_runner.c.obj": {
+        "text": 27176,
+        "data": 0,
+        "bss": 8
+      },
+      "ccsds/ccsds_phy.c.obj": {
+        "text": 2497,
+        "data": 0,
+        "bss": 0
+      },
+      "ccsds/ccsds_tables.c.obj": {
+        "text": 974,
+        "data": 0,
+        "bss": 0
+      },
+      "droneid/droneid_phy.c.obj": {
+        "text": 8096,
+        "data": 0,
+        "bss": 0
+      },
+      "droneid/droneid_tables.c.obj": {
+        "text": 3233,
+        "data": 0,
+        "bss": 0
+      },
+      "dsn/dsn_phy.c.obj": {
+        "text": 4116,
+        "data": 0,
+        "bss": 0
+      },
+      "dsn/dsn_rs.c.obj": {
+        "text": 3046,
+        "data": 0,
+        "bss": 0
+      },
+      "lora24/lora24_phy.c.obj": {
+        "text": 7030,
+        "data": 0,
+        "bss": 0
+      },
+      "lora24/lora24_tables.c.obj": {
+        "text": 2075,
+        "data": 0,
+        "bss": 0
+      },
+      "no802154/no802154_phy.c.obj": {
+        "text": 6704,
+        "data": 0,
+        "bss": 0
+      },
+      "noradar/noradar_lte.c.obj": {
+        "text": 13283,
+        "data": 0,
+        "bss": 0
+      },
+      "noradar/noradar_pbr.c.obj": {
+        "text": 8878,
+        "data": 0,
+        "bss": 0
+      },
+      "sdr_nr/nr_ldpc.c.obj": {
+        "text": 3621,
+        "data": 0,
+        "bss": 0
+      },
+      "sdr_nr/nr_pdcch_pdsch.c.obj": {
+        "text": 8034,
+        "data": 0,
+        "bss": 0
+      },
+      "sdr_nr/nr_polar.c.obj": {
+        "text": 3356,
+        "data": 0,
+        "bss": 0
+      },
+      "sdr_nr/nr_sib1.c.obj": {
+        "text": 1130,
+        "data": 0,
+        "bss": 0
+      },
+      "sdr_nr/nr_ssb.c.obj": {
+        "text": 11235,
+        "data": 0,
+        "bss": 131
+      },
+      "sdr_nr/nr_tables.c.obj": {
+        "text": 9142,
+        "data": 0,
+        "bss": 0
+      },
+      "shockburst/sb_phy.c.obj": {
+        "text": 3772,
+        "data": 0,
+        "bss": 0
+      },
+      "shockburst/sb_tables.c.obj": {
+        "text": 1183,
+        "data": 0,
+        "bss": 0
+      }
+    }
+  }
 }

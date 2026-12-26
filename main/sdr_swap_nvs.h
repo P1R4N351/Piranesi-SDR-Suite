@@ -15,6 +15,7 @@
 #define SDR_KEY_SEQ          "seq"         /* u32 */
 #define SDR_KEY_LAST_JSON    "last_json"   /* str, <= 1024 B */
 #define SDR_KEY_BENCH_STEP   "bench_step"  /* u8, used only by bench_ota0 */
+#define SDR_KEY_XTAL_PPB     "xtal_ppb"    /* i32, persisted LTE-disciplined XTAL offset */
 
 #define SDR_MIN_DURATION_S   5U
 #define SDR_MAX_DURATION_S   120U

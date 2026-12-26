@@ -2,7 +2,7 @@
   "schema": "piranesi.sdr-chronos/v1",
   "hardware": "ESP32-S3 (Seeed SenseCAP Watcher, bare internal 2.4 GHz PCB antenna, zero external SDR)",
   "environment": "6th-floor indoor workshop beneath rooftop cellular site",
-  "firmware": "Piranesi-SDR-Suite v4.0.0",
+  "firmware": "Piranesi-SDR-Suite v5.0.0",
   "rf_linearity_bringup_ablation": [
     {
       "seq": 15,
@@ -186,6 +186,49 @@
       "sfn": 346,
       "snr_db": 19.5,
       "xtal_ppb": -6539
+    },
+    {
+      "seq": 27,
+      "freq_khz": 2132500,
+      "freq_mhz": 2132.5,
+      "band": "B66 AWS-1 DL",
+      "duplex": "FDD",
+      "pci": 94,
+      "verification": "SSS+40M anti-alias verified (no MIB)",
+      "nprb": null,
+      "ports": null,
+      "sfn": null,
+      "snr_db": 6.7,
+      "xtal_ppb": -6703
+    },
+    {
+      "seq": 27,
+      "freq_khz": 1937500,
+      "freq_mhz": 1937.5,
+      "band": "B2 PCS Block A",
+      "duplex": "FDD",
+      "pci": 415,
+      "verification": "CRC16 MIB-verified",
+      "nprb": 75,
+      "bw_mhz": 15.0,
+      "ports": 2,
+      "sfn": 885,
+      "snr_db": 2.2,
+      "xtal_ppb": -6180
+    },
+    {
+      "seq": 27,
+      "freq_khz": 2162500,
+      "freq_mhz": 2162.5,
+      "band": "B66 AWS-1 DL",
+      "duplex": "FDD",
+      "pci": 94,
+      "verification": "SSS+40M anti-alias verified (no MIB)",
+      "nprb": null,
+      "ports": null,
+      "sfn": null,
+      "snr_db": 12.4,
+      "xtal_ppb": -6634
     }
   ],
   "ensemble_metrology": {
@@ -217,6 +260,48 @@
         "khz": 1937500,
         "pci": 415,
         "ppb": -6670
+      },
+      {
+        "seq": 27,
+        "label": "B66 FDD 2132.5 MHz (SSS+40M)",
+        "khz": 2132500,
+        "pci": 94,
+        "ppb": -6703
+      },
+      {
+        "seq": 27,
+        "label": "B2 FDD 1937.5 MHz (MIB, SNR 2.2 dB)",
+        "khz": 1937500,
+        "pci": 415,
+        "ppb": -6180
+      },
+      {
+        "seq": 27,
+        "label": "B66 FDD 2162.5 MHz (SSS+40M)",
+        "khz": 2162500,
+        "pci": 94,
+        "ppb": -6634
+      },
+      {
+        "seq": 28,
+        "label": "B66 FDD 2162.5 MHz (NoRadar lock)",
+        "khz": 2162500,
+        "pci": 94,
+        "ppb": -6564
+      },
+      {
+        "seq": 29,
+        "label": "NVS-persisted XTAL lock (nr_scan)",
+        "khz": 0,
+        "pci": -1,
+        "ppb": -6623
+      },
+      {
+        "seq": 30,
+        "label": "B66 FDD 2162.5 MHz (NoRadar M=128)",
+        "khz": 2162500,
+        "pci": 94,
+        "ppb": -6618
       }
     ],
     "subsequent_lock_notes": [
@@ -248,7 +333,170 @@
         "xtal_ppb": 0,
         "locked": false,
         "note": "Quick LTE anchor lock returned 0 cells; NR scan ran unlocked across n66/n41/n2/n7."
+      },
+      {
+        "seq": 24,
+        "phase": "v5.0.0-pre-fix",
+        "mode": "chronos_5m",
+        "elapsed_ms": 95037,
+        "locked": false,
+        "note": "Identified PCI=94 at 2132.5 MHz (PSS=0.72, SSS=0.57); rejected by cfo_hz=0 sinc null in lte_verify_40m."
+      },
+      {
+        "seq": 27,
+        "phase": "v5.0.0",
+        "mode": "chronos_5m",
+        "elapsed_ms": 95006,
+        "locked": true,
+        "note": "3 live cells decoded (B66 PCI=94 at 2132.5 & 2162.5 MHz + B2 PCI=415 MIB at 1937.5 MHz); pts=90 (5.0x pre-fix)."
+      },
+      {
+        "seq": 28,
+        "phase": "v5.0.0",
+        "mode": "noradar_b66",
+        "elapsed_ms": 85057,
+        "locked": true,
+        "note": "Locked 2162.5 MHz PCI=94 (-6564 ppb), exhausted 85 s budget before 40 MS/s CPI."
+      },
+      {
+        "seq": 29,
+        "phase": "v5.0.0",
+        "mode": "nr_scan_all",
+        "elapsed_ms": 120017,
+        "xtal_ppb": -6623,
+        "locked": false,
+        "note": "NVS-persisted -6623 ppb lock yielded 1802 NR pts (1.95x v4 seq=23); 0 NR cells indoors."
+      },
+      {
+        "seq": 30,
+        "phase": "v5.0.0",
+        "mode": "noradar_b66",
+        "elapsed_ms": 121867,
+        "locked": true,
+        "note": "Locked 2162.5 MHz PCI=94 (-6618 ppb), captured M=128 @ 40 MS/s (coh=20.6 dB, sup=4.3 dB, pk=[65 m, +51.6 Hz, 11.3 dB])."
       }
-    ]
-  }
+    ],
+    "v5_seq27_ensemble": {
+      "reference_seq": 27,
+      "cell_count": 3,
+      "mean_ppb": -6506,
+      "std_ppb": 284.1,
+      "in_run_drift_ppb_per_s": 1.75,
+      "b66_pci94_pair_mean_ppb": -6669,
+      "b66_pci94_pair_span_ppb": 69,
+      "b66_pci94_pair_sep_mhz": 30.0,
+      "outlier_note": "1937.5 MHz PCI=415 MIB lock was at low indoor SNR (2.2 dB), shifting its single-cell CFO estimate to -6180 ppb."
+    }
+  },
+  "v5_wideband_5mhz_ablation": [
+    {
+      "seq": 24,
+      "phase": "v5.0.0-pre-fix",
+      "config": "Pre-fix 5-MHz wideband: cfo_hz=0 passed to lte_verify_40m, lo_res sign flip, 2-burst PSS early-exit, shifts=11",
+      "elapsed_ms": 95037,
+      "pts": 18,
+      "best_pss": 0.72,
+      "best_sss": 0.57,
+      "sss_hits": 2,
+      "v40_hits": 0,
+      "mib_tries": 0,
+      "cells_decoded": 0,
+      "result": {
+        "ok": true,
+        "v": "5.0.0",
+        "seq": 24,
+        "mode": "all",
+        "band": 41,
+        "elapsed_ms": 95037,
+        "chronos": {
+          "pts": 18,
+          "n": 0,
+          "mean_ppb": 0,
+          "std": 0,
+          "drift": 0,
+          "pss": 0.72,
+          "sss": 0.57,
+          "sh": 2,
+          "vh": 0,
+          "mt": 0,
+          "bkhz": 2132500,
+          "bpci": 94,
+          "g": 52,
+          "rms": 13.9,
+          "cells": []
+        }
+      },
+      "root_cause": "First-ever identification of loudest AWS carrier at 2132.5 MHz as LTE PCI=94 (PSS=0.72, SSS=0.57), but cfo_hz=0 under -6.67 ppm XTAL offset (+14.2 kHz actual CFO) hit the OFDM sinc null (sinc(14.2/15)^2 = 0.003 < 0.20) in lte_verify_40m, while the 2-burst early-exit aborted after 1.87 ms (< 5 ms PSS period) and shifts=11 cut throughput to 18 pts."
+    },
+    {
+      "seq": 27,
+      "phase": "v5.0.0",
+      "config": "Fixed 5-MHz wideband: cfo_hz+lo_res_mhz passed to lte_verify_40m (LPF 12, >=0.16), no early-exit, shifts=6 cold / 1 locked",
+      "elapsed_ms": 95006,
+      "pts": 90,
+      "best_pss": 0.95,
+      "best_sss": 0.8,
+      "sss_hits": 4,
+      "v40_hits": 3,
+      "mib_tries": 14,
+      "cells_decoded": 3,
+      "result": {
+        "ok": true,
+        "v": "5.0.0",
+        "seq": 27,
+        "mode": "all",
+        "band": 41,
+        "elapsed_ms": 95006,
+        "chronos": {
+          "pts": 90,
+          "n": 3,
+          "mean_ppb": -6506,
+          "std": 284.1,
+          "drift": 1.75,
+          "pss": 0.95,
+          "sss": 0.8,
+          "sh": 4,
+          "vh": 3,
+          "mt": 14,
+          "bkhz": 2162500,
+          "bpci": 94,
+          "g": 44,
+          "rms": 22.2,
+          "cells": [
+            [
+              2132500,
+              94,
+              0,
+              0,
+              0,
+              -1,
+              6.7,
+              -6703
+            ],
+            [
+              1937500,
+              415,
+              0,
+              75,
+              2,
+              885,
+              2.2,
+              -6180
+            ],
+            [
+              2162500,
+              94,
+              0,
+              0,
+              0,
+              -1,
+              12.4,
+              -6634
+            ]
+          ]
+        }
+      },
+      "root_cause": "5.0x throughput jump (18 -> 90 pts), 3/4 SSS hits passed lte_verify_40m, decoded 3 live cells across B66+B2 (PCI=94 pair at 2132.5 & 2162.5 MHz plus MIB-verified PCI=415 at 1937.5 MHz)."
+    }
+  ]
 }

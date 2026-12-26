@@ -341,34 +341,45 @@ static void compute_mti_rd_cfar(uint16_t M, noradar_pbr_ws_t *ws, noradar_result
 	float rd_min = 1e9f, rd_max = -1e9f;
 
 	for (uint16_t d = 0U; d < NORADAR_RD_RANGE_BINS; d++) {
-		float mr = 0.0f, mi = 0.0f;
+		/* Two-phase parity-deinterleaved MTI: removes DC + linear drift independently
+		 * on even (sf0, ns=0) and odd (sf5, ns=10) pulses, annihilating both 0 Hz
+		 * stationary clutter and the (-1)^m +-PRF/2 subframe alternation line. */
 		for (uint16_t m = 0U; m < M; m++) {
 			const float xr = ws->tap_p0[m][2 * d];
 			const float xi = ws->tap_p0[m][2 * d + 1];
-			mr += xr;
-			mi += xi;
 			raw_clutter += xr * xr + xi * xi;
 		}
-		mr /= (float)M;
-		mi /= (float)M;
-		/* Remove DC + linear trend (MTI clutter cancellation). */
-		float sr = 0.0f, si = 0.0f, s2 = 0.0f;
-		const float mc = 0.5f * (float)(M - 1U);
-		for (uint16_t m = 0U; m < M; m++) {
-			const float t = (float)m - mc;
-			sr += t * (ws->tap_p0[m][2 * d] - mr);
-			si += t * (ws->tap_p0[m][2 * d + 1] - mi);
-			s2 += t * t;
-		}
-		const float kr = (s2 > 0.0f) ? (sr / s2) : 0.0f;
-		const float ki = (s2 > 0.0f) ? (si / s2) : 0.0f;
-		for (uint16_t m = 0U; m < M; m++) {
-			const float t = (float)m - mc;
-			const float cr = (ws->tap_p0[m][2 * d] - mr) - kr * t;
-			const float ci = (ws->tap_p0[m][2 * d + 1] - mi) - ki * t;
-			post_clutter += cr * cr + ci * ci;
-			ws->d_buf[2 * m] = cr * ws->hann_d[m];
-			ws->d_buf[2 * m + 1] = ci * ws->hann_d[m];
+		for (uint16_t par = 0U; par < 2U; par++) {
+			const uint16_t cnt = (uint16_t)((M - par + 1U) / 2U);
+			float mr = 0.0f, mi = 0.0f;
+			for (uint16_t m = par; m < M; m = (uint16_t)(m + 2U)) {
+				mr += ws->tap_p0[m][2 * d];
+				mi += ws->tap_p0[m][2 * d + 1];
+			}
+			mr /= (float)cnt;
+			mi /= (float)cnt;
+			float sr = 0.0f, si = 0.0f, s2 = 0.0f;
+			const float mc = 0.5f * (float)(cnt - 1U);
+			uint16_t idx_p = 0U;
+			for (uint16_t m = par; m < M; m = (uint16_t)(m + 2U)) {
+				const float t = (float)idx_p - mc;
+				sr += t * (ws->tap_p0[m][2 * d] - mr);
+				si += t * (ws->tap_p0[m][2 * d + 1] - mi);
+				s2 += t * t;
+				idx_p++;
+			}
+			const float kr = (s2 > 0.0f) ? (sr / s2) : 0.0f;
+			const float ki = (s2 > 0.0f) ? (si / s2) : 0.0f;
+			idx_p = 0U;
+			for (uint16_t m = par; m < M; m = (uint16_t)(m + 2U)) {
+				const float t = (float)idx_p - mc;
+				const float cr = (ws->tap_p0[m][2 * d] - mr) - kr * t;
+				const float ci = (ws->tap_p0[m][2 * d + 1] - mi) - ki * t;
+				post_clutter += cr * cr + ci * ci;
+				ws->d_buf[2 * m] = cr * ws->hann_d[m];
+				ws->d_buf[2 * m + 1] = ci * ws->hann_d[m];
+				idx_p++;
+			}
 		}
 		noradar_fft_radix2(ws->d_buf, (int)M, -1);
 		for (uint16_t f = 0U; f < M; f++) {

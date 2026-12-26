@@ -1,8 +1,9 @@
 /* SPDX-License-Identifier: AGPL-3.0-or-later */
-/* Unified receive-only SDR runner for Piranesi-SDR-Suite v4.0.0:
- * NoRadar (40 MS/s passive cellular bistatic Range-Doppler radar + 4-port MIMO tomography),
- * NoChronos (multi-tower GPS-disciplined atomic clock metrology + universal FDD/TDD LTE MIB),
- * crystal-disciplined 3-GSCN grouped 5G NR SSB/MIB+SIB1, NoLoRa-2.4, NoDroneID,
+/* Unified receive-only SDR runner for Piranesi-SDR-Suite v5.0.0:
+ * NoRadar v1.1 (40 MS/s passive cellular bistatic radar + 2-phase MTI + 4-port MIMO),
+ * NoChronos (exhaustive 5-MHz FDD+TDD LTE census + NVS atomic clock persistence),
+ * No802154 (simultaneous 6-ch 40 MS/s / 3-ch 16 MS/s IEEE 802.15.4 DSSS),
+ * 3-GSCN crystal-disciplined 5G NR SSB/MIB+SIB1, NoLoRa-2.4, NoDroneID,
  * NoShockBurst, NoSBand (CCSDS), NoDSN (DC-notched v1.1), and 810 MHz spectrum survey. */
 #ifndef SDR_RUNNER_H_
 #define SDR_RUNNER_H_
@@ -10,11 +11,22 @@
 #include <stdbool.h>
 #include <stdint.h>
 
+#include "no802154.h"
 #include "noradar.h"
 
 #define SDR_SPEC_MAX_PTS    210U
 #define SDR_SPEC_MAX_PEAKS  6U
 #define SDR_LTE_MAX_CELLS   10U
+#define SDR_ZIG_MAX_PKTS    8U
+
+typedef struct {
+	uint8_t ch;
+	uint8_t len;
+	uint8_t ft;
+	uint8_t proto;
+	float snr_db;
+	int16_t cfo_khz;
+} sdr_zig_pkt_t;
 
 typedef struct {
 	int32_t khz;
@@ -102,12 +114,26 @@ typedef struct {
 	int32_t radar_ppb;
 	int16_t radar_gain;
 	noradar_result_t radar;
+	/* No802154 simultaneous 6-ch 40 MS/s / 3-ch 16 MS/s IEEE 802.15.4 DSSS */
+	uint8_t zig_active;
+	uint16_t zig_c40;
+	uint16_t zig_c16;
+	uint32_t zig_sfd;
+	uint32_t zig_crc;
+	int16_t zig_gain;
+	int16_t zig_ch_db[NO802154_NUM_CH];
+	uint16_t zig_ch_sfd[NO802154_NUM_CH];
+	uint16_t zig_ch_crc[NO802154_NUM_CH];
+	uint8_t zig_pkt_n;
+	sdr_zig_pkt_t zig_pkts[SDR_ZIG_MAX_PKTS];
 	char reason[24];
 } sdr_run_result_t;
 
 const char *sdr_mode_name(uint8_t mode);
 bool sdr_radio_ensure_init(void);
+void sdr_set_saved_xtal_ppb(int32_t ppb);
 void sdr_run_selftest(sdr_run_result_t *res);
+void sdr_run_no802154(uint16_t band, int64_t deadline_us, sdr_run_result_t *res);
 void sdr_run_lora24(uint8_t mode, int64_t deadline_us, sdr_run_result_t *res);
 void sdr_run_lora24_dwell(uint32_t mhz, int32_t if_khz, int bw_khz, int sf, int secs,
 			  sdr_run_result_t *res);
