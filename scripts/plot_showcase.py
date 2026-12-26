@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate publication-grade 300-DPI showcase figures for Piranesi-SDR-Suite v7.0.0.
+"""Generate publication-grade 300-DPI showcase figures for Piranesi-SDR-Suite v8.0.0.
 
 Reads only sanitized JSON files in data/ so every number matches the published dataset.
 """
@@ -110,7 +110,7 @@ def plot_fig1_spectrum(spec: dict) -> None:
     callouts = [
         (1937.5, -68.0, "PCI=415 · B2 FDD 1937.5 MHz\n15 MHz · 2P · MIB · -6539 ppb", (1925, -51.5), GREEN),
         (2132.5, -57.6, "PCI=94 · B66 2132.5 MHz\n-57.6 dBFS · -6703 ppb", (2072, -50.2), TEAL),
-        (2162.5, -60.4, "PCI=94 · B66 2162.5 MHz\n5 MHz · 1P · M=128 · -6618 ppb", (2156, -33.0), TEAL),
+        (2162.5, -60.4, "PCI=94 · B66 2162.5 MHz\n5 MHz · 1P · M=128 · -6618 ppb", (2152, -35.5), TEAL),
         (2441.0, -40.0, "ISM: 2441 MHz\n-40.0 dBFS", (2428, -33.2), AMBER),
         (2605.0, -50.8, "PCI=415 · B38/41 TDD 2605 MHz\nSSS+40M · -6608 ppb", (2558, -38.8), GREEN),
     ]
@@ -137,7 +137,7 @@ def plot_fig1_spectrum(spec: dict) -> None:
     labels.append("Rooftop PCI=94 AWS cluster (B66 FDD, seq=27/28/30)")
     handles.append(plt.Line2D([0], [0], color=ORANGE, linestyle=":", lw=1.2))
     labels.append("24.0 MHz internal clock comb (2256-2376 MHz)")
-    ax.legend(handles, labels, loc="upper left", frameon=True, facecolor=BG, edgecolor="#30363d", fontsize=7.0)
+    ax.legend(handles, labels, loc="upper left", frameon=True, facecolor=BG, edgecolor="#30363d", fontsize=6.4)
 
     # Highlight NoAperture 30 MHz dual-carrier bracket (PCI=94) and NoBLE 78 MHz ISM span
     ax.annotate("", xy=(2132.5, -42.8), xytext=(2162.5, -42.8),
@@ -152,14 +152,14 @@ def plot_fig1_spectrum(spec: dict) -> None:
             bbox=dict(boxstyle="round,pad=0.14", facecolor=BG, edgecolor=AMBER, alpha=0.90))
 
     fig.suptitle(
-        "810 MHz Live RF Spectrum, Rooftop LTE Clusters & NoBLE 2.4 GHz Span (v7.0.0)",
+        "810 MHz Live RF Spectrum, Rooftop LTE Clusters & NoBLE 2.4 GHz Span (v8.0.0)",
         x=0.065, y=0.955, ha="left", fontsize=13.8, fontweight="bold", color=FG,
     )
     fig.text(
         0.065, 0.892,
         "Seeed SenseCAP Watcher (internal 2.4 GHz PCB antenna, zero external SDR) · 6th-floor indoor workshop · "
-        "48.1 dB dynamic range (-88.2 to -40.1 dBFS) · 4 live LTE carriers + 164/164 live 80 MS/s spans (100%)",
-        fontsize=8.6, color=MUTED,
+        "48.1 dB dynamic range (-88.2 to -40.1 dBFS) · 4 live LTE carriers · 285/285 live 80 MS/s spans (100%)",
+        fontsize=8.0, color=MUTED,
     )
 
     out = FIGS / "fig1_810mhz_esp32s3_spectrum.png"
@@ -674,7 +674,7 @@ def plot_fig5_noble(noble: dict) -> None:
 
 
 def plot_fig6_footprint_ablations(camp: dict) -> None:
-    objs = camp["object_sizes_watcher_v7"]["objects"]
+    objs = camp["object_sizes_watcher_v8"]["objects"]
 
     def sum_prefix(prefix: str) -> int:
         return sum(v["text"] + v["data"] for k, v in objs.items() if k.startswith(prefix))
@@ -684,6 +684,7 @@ def plot_fig6_footprint_ablations(camp: dict) -> None:
         ("Runner + CLI + SD Vault\n(app_main + runner + sdr_sd)", sum_prefix("app_main") + sum_prefix("sdr_runner") + sum_prefix("sdr_sd"), CYAN),
         ("NoRadar v1.2.1 + NoAperture\n(LTE + 40M PBR + 80M CLEAN)", sum_prefix("noradar/"), PINK),
         ("NoDroneID\n(OFDM + Turbo BCJR)", sum_prefix("droneid/"), GREEN),
+        ("NoPresence v1.0\n(Wi-Fi OFDM Micro-Doppler)", sum_prefix("nopresence/"), "#e3b341"),
         ("NoLoRa-2.4\n(CSS + Ham/CRC)", sum_prefix("lora24/"), AMBER),
         ("NoDSN v1.1\n(DC-Notch + RS)", sum_prefix("dsn/"), PURPLE),
         ("NoBLE v1.0\n(34-ch 80M WOLA BLE)", sum_prefix("noble/"), "#56d364"),
@@ -693,30 +694,30 @@ def plot_fig6_footprint_ablations(camp: dict) -> None:
     ]
     groups.sort(key=lambda g: g[1])
 
-    fig, axes = plt.subplots(1, 3, figsize=(15.8, 5.6), gridspec_kw={"width_ratios": [1.5, 1.25, 0.92]})
-    fig.subplots_adjust(left=0.15, right=0.98, top=0.77, bottom=0.18, wspace=0.30)
+    fig, axes = plt.subplots(1, 3, figsize=(15.8, 5.8), gridspec_kw={"width_ratios": [1.55, 1.25, 0.92]})
+    fig.subplots_adjust(left=0.155, right=0.98, top=0.77, bottom=0.175, wspace=0.30)
 
-    # Panel A: 9 PHY stacks + runner + SD vault code size
+    # Panel A: 10 PHY stacks + runner + SD vault code size
     ax = axes[0]
     names = [g[0] for g in groups]
     kbs = [g[1] / 1024.0 for g in groups]
     cols = [g[2] for g in groups]
     y = np.arange(len(names))
-    bars = ax.barh(y, kbs, height=0.66, color=cols, edgecolor=BG, linewidth=0.9)
+    bars = ax.barh(y, kbs, height=0.68, color=cols, edgecolor=BG, linewidth=0.9)
     ax.set_yticks(y)
-    ax.set_yticklabels(names, fontsize=6.9)
+    ax.set_yticklabels(names, fontsize=6.6)
     ax.set_xlabel(".text + .rodata (KiB)")
-    dsp_total = camp["object_sizes_watcher_v7"]["nine_phy_stacks_total_text_rodata_bytes"]
-    ax.set_title(f"A. Nine Receive-Only PHY Stacks\n({dsp_total/1024:.1f} KiB DSP · 131 B .bss)", fontsize=9.9, fontweight="bold", pad=10)
+    dsp_total = camp["object_sizes_watcher_v8"]["ten_phy_stacks_total_text_rodata_bytes"]
+    ax.set_title(f"A. Ten Receive-Only PHY Stacks\n({dsp_total/1024:.1f} KiB DSP · 131 B .bss)", fontsize=9.8, fontweight="bold", pad=10)
     ax.set_xlim(0, max(kbs) * 1.38)
     ax.grid(True, axis="x", alpha=0.6)
     for bar, val in zip(bars, kbs):
         ax.text(val + 0.45, bar.get_y() + bar.get_height() / 2, f"{val:.1f} KiB",
-                va="center", ha="left", fontsize=6.8, fontweight="bold", color=FG)
+                va="center", ha="left", fontsize=6.6, fontweight="bold", color=FG)
     wb = camp["builds"]["sensecap_watcher"]
     ax.text(0.98, 0.04,
             f"Watcher .bin: {wb['bin_bytes']:,} B\n({wb['free_pct']}% of 6 MiB OTA free)\nno_tx.cmake: PASS · canary: OK",
-            transform=ax.transAxes, ha="right", va="bottom", fontsize=6.3, color=TEAL,
+            transform=ax.transAxes, ha="right", va="bottom", fontsize=6.2, color=TEAL,
             bbox=dict(boxstyle="round,pad=0.22", facecolor=BG, edgecolor=TEAL, alpha=0.92))
 
     # Panel B: v5/v6/v7 throughput, MTI, and LIVE NoAperture super-resolution gains
@@ -785,13 +786,13 @@ def plot_fig6_footprint_ablations(camp: dict) -> None:
                 ha="center", va="bottom", fontsize=6.5, fontweight="bold", color=FG)
 
     fig.suptitle(
-        "Piranesi-SDR-Suite v7.0.0: Nine PHY Stacks + SD Vault in 491.3 KiB & Empirical Ablations",
+        "Piranesi-SDR-Suite v8.0.0: Ten PHY Stacks + SD Vault in 505.7 KiB & Empirical Ablations",
         x=0.05, y=0.955, ha="left", fontsize=13.5, fontweight="bold", color=FG,
     )
     fig.text(
         0.05, 0.885,
-        "36/36 dual-OTA auto-returns (35 clean, 1 pre-fix v5 seq=26 CB catch, 0 CB trips on v6/v7) · "
-        "164/164 live 80 MS/s spans (100%) · Max DSP stacks: 160 B (802.15.4) / 256 B (NoBLE) / 560 B (NoAperture)",
+        "36/36 Watcher dual-OTA auto-returns (0 CB trips v6/v7) · 285/285 live 80 MS/s spans (164 Watcher + 121 StickS3 = 100%) · "
+        "NoPresence v1.0: 10.5 KiB, 0 B .bss",
         fontsize=8.3, color=MUTED,
     )
 
@@ -951,6 +952,117 @@ def plot_fig7_noaperture_sdcard(ap: dict, sdvault: dict) -> None:
     print("Wrote", out)
 
 
+def plot_fig8_nopresence(np_doc: dict) -> None:
+    e1, e2 = np_doc["live_captures"][0], np_doc["live_captures"][1]
+    sc_k = np.concatenate([np.arange(-26, 0), np.arange(1, 27)])
+    hm1 = np.array(e1["h_mag_52"], dtype=float)
+    hs1 = np.array(e1["h_std_52"], dtype=float)
+    freqs = 0.10 + np.arange(len(e1["psd_ls"]), dtype=float) * 0.02
+    psd1 = np.array(e1["psd_ls"], dtype=float)
+    psd2 = np.array(e2["psd_ls"], dtype=float)
+    t1 = np.array(e1["ts_s"], dtype=float)
+    y1 = np.array(e1["y_pca1"], dtype=float)
+    t2 = np.array(e2["ts_s"], dtype=float)
+    y2 = np.array(e2["y_pca1"], dtype=float)
+
+    fig, (ax1, ax2, ax3) = plt.subplots(
+        1, 3, figsize=(16.5, 5.7), gridspec_kw={"width_ratios": [1.18, 1.18, 1.24]}
+    )
+    fig.subplots_adjust(left=0.05, right=0.98, top=0.77, bottom=0.175, wspace=0.27)
+
+    # Panel A: 52-subcarrier calibrated |H(k)| +- sigma + tri-channel 80 MS/s hits box
+    ax1.fill_between(sc_k, hm1 - hs1, hm1 + hs1, color=CYAN, alpha=0.22, label="Epoch 1 ±1σ across 62 frames")
+    ax1.plot(sc_k, hm1, color=CYAN, linewidth=1.6, marker="o", markersize=2.3, label="Epoch 1 mean |H(k)| (Ch 1, 2412 MHz)")
+    hm2 = np.array(e2["h_mag_52"], dtype=float)
+    ax1.plot(sc_k, hm2, color=TEAL, linewidth=1.25, linestyle="--", label="Epoch 2 mean |H(k)| (53 frames)")
+    ax1.axvline(0, color=MUTED, linestyle=":", linewidth=0.9)
+    ax1.text(
+        0.025, 0.965,
+        "Simultaneous 80 MS/s tri-channel (46/46 = 100%)\n"
+        f"E1 (22/22): Ch1={e1['tri_hits'][0]} Ch6={e1['tri_hits'][1]} Ch11={e1['tri_hits'][2]}\n"
+        f"  dBFS=[{e1['tri_db'][0]:.1f}, {e1['tri_db'][1]:.1f}, {e1['tri_db'][2]:.1f}]\n"
+        f"E2 (24/24): Ch1={e2['tri_hits'][0]} Ch6={e2['tri_hits'][1]} Ch11={e2['tri_hits'][2]}\n"
+        f"  dBFS=[{e2['tri_db'][0]:.1f}, {e2['tri_db'][1]:.1f}, {e2['tri_db'][2]:.1f}]",
+        transform=ax1.transAxes, ha="left", va="top", fontsize=5.95, color=FG,
+        bbox=dict(boxstyle="round,pad=0.24", facecolor=BG, edgecolor=TEAL, alpha=0.93),
+    )
+    ax1.set_xlim(-27.5, 27.5)
+    ax1.set_ylim(0.0, max(float(np.max(hm1 + hs1)), float(np.max(hm2))) * 1.48)
+    ax1.set_xlabel("IEEE 802.11 L-LTF Subcarrier Index k (-26..-1, +1..+26)")
+    ax1.set_ylabel("Unit-Normalized |H(k)|")
+    ax1.set_title("A. 52-Subcarrier CSI Profile & Tri-Ch 80 MS/s\n(Zero Wi-Fi Association · Zero MAC/Payload)", fontsize=9.5, fontweight="bold", pad=10)
+    ax1.grid(True, alpha=0.55)
+    ax1.legend(loc="lower center", frameon=True, facecolor=BG, edgecolor="#30363d", fontsize=6.0)
+
+    # Panel B: Live PCA-1 slow-time trajectory + zero-MAC emitter repeatability
+    ax2.plot(t1, y1, color=CYAN, linewidth=1.2, marker="o", markersize=2.6, alpha=0.9,
+             label=f"E1: dom={e1['dom_frames']} fr · {e1['links'][e1['dom_link']]['cfo_ppm']:+.2f} ppm (eig={e1['eigen_ratio']:.2f})")
+    ax2.plot(t2, y2, color=ORANGE, linewidth=1.15, marker="s", markersize=2.4, alpha=0.82,
+             label=f"E2: dom={e2['dom_frames']} fr · {e2['links'][e2['dom_link']]['cfo_ppm']:+.2f} ppm (eig={e2['eigen_ratio']:.2f})")
+    ax2.axhline(0.0, color=MUTED, linestyle=":", linewidth=0.9)
+    ax2.text(
+        0.975, 0.965,
+        "Cross-epoch zero-MAC RF repeatability:\n"
+        f"• Dominant AP: {e1['links'][e1['dom_link']]['cfo_ppm']:.2f} vs {e2['links'][e2['dom_link']]['cfo_ppm']:.2f} ppm (0.17 ppm Δ)\n"
+        f"• E1: rms={e1['csi_rms_diff']:.3f} cv={e1['amp_cv']:.3f} -> {e1['state']}\n"
+        f"• E2: rms={e2['csi_rms_diff']:.3f} cv={e2['amp_cv']:.3f} -> {e2['state']}\n"
+        "• 8.7x speedup: phasor L-LTF (71 -> 616 caps)",
+        transform=ax2.transAxes, ha="right", va="top", fontsize=5.85, color=FG,
+        bbox=dict(boxstyle="round,pad=0.24", facecolor=BG, edgecolor=CYAN, alpha=0.93),
+    )
+    ax2.set_xlim(-1.0, max(float(t1[-1]), float(t2[-1])) + 1.5)
+    y_abs = max(float(np.max(np.abs(y1))), float(np.max(np.abs(y2))), 0.15)
+    ax2.set_ylim(-y_abs * 1.25, y_abs * 1.65)
+    ax2.set_xlabel("Elapsed Dwell Time (s)  -  Uneven Passive Frame Arrivals")
+    ax2.set_ylabel("PCA-1 Slow-Time Projection (norm.)")
+    ax2.set_title("B. Live PCA-1 CSI Trajectory & RF Clusters\n(M5StickS3 · 2 × 60 s Epochs · Bruce Restored)", fontsize=9.5, fontweight="bold", pad=10)
+    ax2.grid(True, alpha=0.55)
+    ax2.legend(loc="lower left", frameon=True, facecolor=BG, edgecolor="#30363d", fontsize=5.95)
+
+    # Panel C: Lomb-Scargle micro-Doppler PSD (0.10..3.50 Hz) + bands + FAP=0.01 threshold
+    ax3.axvspan(0.15, 0.55, color=GREEN, alpha=0.14, label="Respiration (9-33 BPM)")
+    ax3.axvspan(0.80, 2.20, color=PINK, alpha=0.12, label="Cardiac (48-132 BPM)")
+    ax3.plot(freqs, psd1, color=CYAN, linewidth=1.45, label="Epoch 1 Lomb-Scargle PSD")
+    ax3.plot(freqs, psd2, color=ORANGE, linewidth=1.25, linestyle="--", alpha=0.88, label="Epoch 2 Lomb-Scargle PSD")
+    fap_line_1 = float(np.log(min(e1["dom_frames"], 171) / 0.01))
+    ax3.axhline(fap_line_1, color=CORAL, linestyle=":", linewidth=1.2, label=f"FAP=0.01 ({fap_line_1:.1f})")
+    ax3.text(
+        0.975, 0.965,
+        "Host benchmark (-Werror, synth 6 mm):\n"
+        "• Breath 16.80 BPM · 30.7 dB · FAP 7.4e-42\n"
+        "• Dual-AP zero-MAC: 19.20 BPM (exp 19.2)\n"
+        "Live ambient (no empty-room control yet):\n"
+        f"• E1/E2 resp FAP={e1['resp_fap']:.2f} (honest: no\n"
+        "  periodic breath line at ~1 Hz rate)",
+        transform=ax3.transAxes, ha="right", va="top", fontsize=5.85, color=FG,
+        bbox=dict(boxstyle="round,pad=0.24", facecolor=BG, edgecolor=AMBER, alpha=0.93),
+    )
+    ax3.set_xlim(0.10, 3.50)
+    ymax_p = max(float(np.max(psd1)), float(np.max(psd2)), fap_line_1) * 1.32
+    ax3.set_ylim(0.0, ymax_p)
+    ax3.set_xlabel("Frequency (Hz)  -  0.02 Hz step, 171 bins")
+    ax3.set_ylabel("Normalized Scargle Power P(f)")
+    ax3.set_title("C. Lomb-Scargle Micro-Doppler Spectrum\n(Exact Scargle 1982 · Uneven Sampling)", fontsize=9.5, fontweight="bold", pad=10)
+    ax3.grid(True, alpha=0.55)
+    ax3.legend(loc="center right", bbox_to_anchor=(0.985, 0.44), frameon=True, facecolor=BG, edgecolor="#30363d", fontsize=5.75)
+
+    fig.suptitle(
+        "NoPresence v1.0: Bare ESP32-S3 Raw-IQ 40/80 MS/s Zero-MAC Passive Wi-Fi Sensing (v8.0.0)",
+        x=0.05, y=0.955, ha="left", fontsize=13.5, fontweight="bold", color=FG,
+    )
+    fig.text(
+        0.05, 0.885,
+        "10,738 B .text+.rodata, 0 B .bss, P10 <=60L/fn · Exact 10-bit esp_sdr_rx IQ · "
+        "46/46 simultaneous Ch 1/6/11 80 MS/s spans · Zero MAC/BSSID/SSID/payload",
+        fontsize=8.35, color=MUTED,
+    )
+
+    out = FIGS / "fig8_nopresence_wifi_microdoppler.png"
+    fig.savefig(out)
+    plt.close(fig)
+    print("Wrote", out)
+
+
 def main() -> None:
     apply_theme()
     spec = json.loads((DATA / "watcher_810mhz_spectrum.json").read_text())
@@ -960,6 +1072,7 @@ def main() -> None:
     noble = json.loads((DATA / "watcher_noble_wideband.json").read_text())
     ap = json.loads((DATA / "watcher_noaperture_80m.json").read_text())
     sdvault = json.loads((DATA / "watcher_sdcard_vault.json").read_text())
+    np_doc = json.loads((DATA / "nopresence_wifi_live.json").read_text())
     camp = json.loads((DATA / "watcher_campaign_log.json").read_text())
     plot_fig1_spectrum(spec)
     plot_fig2_multipath_mimo(noradar)
@@ -968,6 +1081,7 @@ def main() -> None:
     plot_fig5_noble(noble)
     plot_fig6_footprint_ablations(camp)
     plot_fig7_noaperture_sdcard(ap, sdvault)
+    plot_fig8_nopresence(np_doc)
 
 
 if __name__ == "__main__":

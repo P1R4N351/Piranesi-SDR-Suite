@@ -30,6 +30,7 @@
 #include "lora24_tables.h"
 #include "no802154.h"
 #include "noble.h"
+#include "nopresence.h"
 #include "noradar.h"
 #include "nr_pdcch_pdsch.h"
 #include "nr_ssb.h"
@@ -2122,6 +2123,139 @@ void sdr_run_noaperture(uint16_t band, int64_t deadline_us, sdr_run_result_t *re
 	free(aws); free(pulses);
 }
 
+/* ---- NoPresence: Raw-IQ 40/80 MS/s Zero-MAC Passive Wi-Fi Sensing ---- */
+
+static void pres_tri80_survey(nopres_ws_t *ws, uint32_t *wbuf, nopres_result_t *p,
+			      int64_t deadline_us)
+{
+	float sum_db[NOPRES_TRI_CH] = { 0.0f, 0.0f, 0.0f };
+	uint16_t hits_acc[NOPRES_TRI_CH] = { 0u, 0u, 0u };
+	uint16_t ok_n = 0u, try_n = 0u;
+	(void)lock_optimal_rx_gain(2437u, 0, NULL);
+	(void)esp_sdr_set_freq(2437u);
+	vTaskDelay(pdMS_TO_TICKS(2));
+	const int64_t t_end = esp_timer_get_time() + 3000000LL;
+	for (int s = 0; s < 30 && esp_timer_get_time() < t_end && !time_expired(deadline_us); s++) {
+		try_n++;
+		struct esp_sdr_rx_span sp = { 0 };
+		if (esp_sdr_rx_capture_span_at(ESP_SDR_RATE_80MSPS, ESP_SDR_RX_SPAN_MAX,
+					       0u, 0u, NULL, NULL, &sp) == 0 && sp.count >= 1600u) {
+			const uint32_t cn = (sp.count < ESP_SDR_RX_SPAN_MAX) ? sp.count : ESP_SDR_RX_SPAN_MAX;
+			esp_sdr_rx_span_copy(&sp, 0u, cn, wbuf);
+			float dbs[NOPRES_TRI_CH];
+			uint16_t h[NOPRES_TRI_CH];
+			nopres_scan_tri80m(wbuf, (size_t)cn, ws, dbs, h);
+			for (int c = 0; c < NOPRES_TRI_CH; c++) {
+				sum_db[c] += dbs[c];
+				hits_acc[c] = (uint16_t)(hits_acc[c] + h[c]);
+			}
+			ok_n++;
+		}
+		if ((s & 3) == 3) vTaskDelay(1);
+	}
+	p->tri_ok = ok_n;
+	p->tri_try = try_n;
+	for (int c = 0; c < NOPRES_TRI_CH; c++) {
+		p->tri_db[c] = (ok_n > 0u) ? (sum_db[c] / (float)ok_n) : -96.0f;
+		p->tri_hits[c] = hits_acc[c];
+	}
+}
+
+static void pres_pick_channel(uint16_t req, const nopres_result_t *p, uint8_t *ch_out, uint16_t *mhz_out)
+{
+	static const uint8_t ch_tab[NOPRES_TRI_CH] = { 1u, 6u, 11u };
+	static const uint16_t mhz_tab[NOPRES_TRI_CH] = { 2412u, 2437u, 2462u };
+	if (req == 1u) { *ch_out = 1u; *mhz_out = 2412u; return; }
+	if (req == 6u) { *ch_out = 6u; *mhz_out = 2437u; return; }
+	if (req == 11u) { *ch_out = 11u; *mhz_out = 2462u; return; }
+	int best = 1;
+	for (int c = 0; c < NOPRES_TRI_CH; c++) {
+		if (p->tri_hits[c] > p->tri_hits[best] ||
+		    (p->tri_hits[c] == p->tri_hits[best] && p->tri_db[c] > p->tri_db[best])) {
+			best = c;
+		}
+	}
+	*ch_out = ch_tab[best];
+	*mhz_out = mhz_tab[best];
+}
+
+void sdr_run_nopresence(uint16_t band_or_ch, int64_t deadline_us, sdr_run_result_t *res)
+{
+	res->pres_active = 1u;
+	memset(&res->pres, 0, sizeof(res->pres));
+	if (!sdr_radio_ensure_init()) {
+		strncpy(res->reason, "pres_init_fail", sizeof(res->reason) - 1);
+		return;
+	}
+	nopres_ws_t *ws = (nopres_ws_t *)alloc_prefer_psram(sizeof(*ws));
+	uint32_t *wbuf = (uint32_t *)alloc_prefer_psram((size_t)(ESP_SDR_RX_SPAN_MAX + 2048U) * sizeof(uint32_t));
+	if (!ws || !wbuf) {
+		free(wbuf); free(ws);
+		strncpy(res->reason, "pres_oom", sizeof(res->reason) - 1);
+		return;
+	}
+	nopres_init(ws);
+	const int64_t stop_us = (deadline_us > 1500000LL) ? (deadline_us - 1500000LL)
+							  : (esp_timer_get_time() + 60000000LL);
+	pres_tri80_survey(ws, wbuf, &res->pres, stop_us);
+	uint8_t ch = 6u;
+	uint16_t mhz = 2437u;
+	pres_pick_channel(band_or_ch, &res->pres, &ch, &mhz);
+	res->pres.ch = ch;
+	res->pres.mhz = mhz;
+	printf("[NOPRES] tri80=%u/%u hits=[%u,%u,%u] db=[%.1f,%.1f,%.1f] -> Ch %u (%u MHz)\n",
+	       (unsigned)res->pres.tri_ok, (unsigned)res->pres.tri_try,
+	       (unsigned)res->pres.tri_hits[0], (unsigned)res->pres.tri_hits[1], (unsigned)res->pres.tri_hits[2],
+	       (double)res->pres.tri_db[0], (double)res->pres.tri_db[1], (double)res->pres.tri_db[2],
+	       (unsigned)ch, (unsigned)mhz);
+
+	/* Lock manual linear gain for the entire dwell so AGC never injects steps */
+	res->pres.gain = (int16_t)lock_optimal_rx_gain(mhz, 12, NULL);
+	(void)esp_sdr_set_freq(mhz);
+	vTaskDelay(pdMS_TO_TICKS(2));
+	const int64_t t_dwell0 = esp_timer_get_time();
+	int64_t last_ing_us = -1000000LL;
+	nopres_frame_t fr[4];
+	for (uint32_t s = 0u; s < 40000u && esp_timer_get_time() < stop_us; s++) {
+		struct esp_sdr_rx_span sp = { 0 };
+		if (esp_sdr_rx_capture_span_at(ESP_SDR_RATE_40MSPS, ESP_SDR_RX_SPAN_MAX,
+					       0u, 0u, NULL, NULL, &sp) == 0 && sp.count >= 640u) {
+			const uint32_t cn = (sp.count < ESP_SDR_RX_SPAN_MAX) ? sp.count : ESP_SDR_RX_SPAN_MAX;
+			esp_sdr_rx_span_copy(&sp, 0u, cn, wbuf);
+			const int64_t now_us = esp_timer_get_time();
+			const double t_s = (double)(now_us - t_dwell0) * 1.0e-6;
+			const int n = nopres_scan_40m(wbuf, (size_t)cn, t_s, mhz, ws, fr, 4);
+			if (n > 0 && (now_us - last_ing_us) >= 100000LL) {
+				if (nopres_ingest_frame(ws, &fr[0]) >= 0) {
+					last_ing_us = now_us;
+				}
+			}
+			res->pres.caps_40m++;
+		}
+		if ((s & 7u) == 7u) vTaskDelay(1);
+		uint16_t max_lk = 0u;
+		for (int l = 0; l < (int)ws->n_links; l++) {
+			if (ws->links[l].frames > max_lk) max_lk = ws->links[l].frames;
+		}
+		const double el_s = (double)(esp_timer_get_time() - t_dwell0) * 1.0e-6;
+		if (max_lk >= NOPRES_MAX_FRAMES && el_s >= 45.0) break;
+	}
+	(void)esp_sdr_rx_set_gain(ESP_SDR_RX_GAIN_AUTO);
+	(void)esp_sdr_rx_set_lpf(ESP_SDR_RX_LPF_AUTO);
+	res->ok = nopres_finalize(ws, &res->pres);
+	printf("[NOPRES] Done: state=%s caps=%lu fr=%lu stf=%lu rej=%lu/%lu/%lu links=%u dom=%u dwell=%.1fs rms=%.3f cv=%.3f eig=%.2f resp=%.1fbpm(%.1fdB,fap=%.2e)\n",
+	       nopres_state_name(res->pres.state), (unsigned long)res->pres.caps_40m,
+	       (unsigned long)res->pres.frames_total, (unsigned long)res->pres.diag_stf,
+	       (unsigned long)res->pres.diag_rej_snr, (unsigned long)res->pres.diag_rej_grd,
+	       (unsigned long)res->pres.diag_rej_sm, (unsigned)res->pres.n_links,
+	       (unsigned)res->pres.dom_frames, (double)res->pres.dwell_s,
+	       (double)res->pres.csi_rms_diff, (double)res->pres.amp_cv,
+	       (double)res->pres.eigen_ratio, (double)res->pres.resp_bpm,
+	       (double)res->pres.resp_snr_db, (double)res->pres.resp_fap);
+	free(wbuf);
+	free(ws);
+}
+
 /* ---- Existing Frontiers 2-6 ---- */
 
 void sdr_run_droneid(int64_t deadline_us, sdr_run_result_t *res)
@@ -2292,7 +2426,7 @@ static void format_spectrum_json(const sdr_run_result_t *res, char *buf, int buf
 {
 	int off = snprintf(
 		buf, (size_t)buf_len,
-		"{\"ok\":%s,\"v\":\"7.0.0\",\"seq\":%" PRIu32 ",\"mode\":\"%s\",\"band\":%u"
+		"{\"ok\":%s,\"v\":\"8.0.0\",\"seq\":%" PRIu32 ",\"mode\":\"%s\",\"band\":%u"
 		",\"elapsed_ms\":%" PRIu32 ",\"spec\":{\"f0\":%u,\"step\":%u,\"n\":%u"
 		",\"gain\":%d,\"locked\":%u,\"min\":%.1f,\"max\":%.1f,\"peaks\":[",
 		res->ok ? "true" : "false", res->seq, sdr_mode_name(res->mode),
@@ -2316,7 +2450,7 @@ static void format_chronos_json(const sdr_run_result_t *res, char *buf, int buf_
 {
 	int off = snprintf(
 		buf, (size_t)buf_len,
-		"{\"ok\":%s,\"v\":\"7.0.0\",\"seq\":%" PRIu32 ",\"mode\":\"%s\",\"band\":%u"
+		"{\"ok\":%s,\"v\":\"8.0.0\",\"seq\":%" PRIu32 ",\"mode\":\"%s\",\"band\":%u"
 		",\"elapsed_ms\":%" PRIu32 ",\"chronos\":{\"pts\":%u,\"n\":%u"
 		",\"mean_ppb\":%" PRId32 ",\"std\":%.1f,\"drift\":%.2f"
 		",\"pss\":%.2f,\"sss\":%.2f,\"sh\":%u,\"vh\":%u,\"mt\":%u"
@@ -2346,7 +2480,7 @@ static void format_radar_json(const sdr_run_result_t *res, char *buf, int buf_le
 	const noradar_result_t *r = &res->radar;
 	int off = snprintf(
 		buf, (size_t)buf_len,
-		"{\"ok\":%s,\"v\":\"7.0.0\",\"seq\":%" PRIu32 ",\"mode\":\"%s\",\"band\":%u"
+		"{\"ok\":%s,\"v\":\"8.0.0\",\"seq\":%" PRIu32 ",\"mode\":\"%s\",\"band\":%u"
 		",\"elapsed_ms\":%" PRIu32 ",\"radar\":{\"khz\":%ld,\"pci\":%d,\"tdd\":%u"
 		",\"prb\":%u,\"p\":%u,\"ppb\":%ld,\"g\":%d,\"M\":%u,\"prf\":%.0f"
 		",\"snr\":%.1f,\"coh\":%.1f,\"sup\":%.1f,\"tau\":%.0f"
@@ -2381,7 +2515,7 @@ static void format_zigbee_json(const sdr_run_result_t *res, char *buf, int buf_l
 {
 	int off = snprintf(
 		buf, (size_t)buf_len,
-		"{\"ok\":%s,\"v\":\"7.0.0\",\"seq\":%" PRIu32 ",\"mode\":\"%s\",\"band\":%u"
+		"{\"ok\":%s,\"v\":\"8.0.0\",\"seq\":%" PRIu32 ",\"mode\":\"%s\",\"band\":%u"
 		",\"elapsed_ms\":%" PRIu32 ",\"zigbee\":{\"c40\":%u,\"c16\":%u"
 		",\"sfd\":%" PRIu32 ",\"crc\":%" PRIu32 ",\"g\":%d,\"ch_db\":[",
 		res->ok ? "true" : "false", res->seq, sdr_mode_name(res->mode),
@@ -2417,7 +2551,7 @@ static void format_ble_json(const sdr_run_result_t *res, char *buf, int buf_len)
 {
 	int off = snprintf(
 		buf, (size_t)buf_len,
-		"{\"ok\":%s,\"v\":\"7.0.0\",\"seq\":%" PRIu32 ",\"mode\":\"%s\",\"band\":%u"
+		"{\"ok\":%s,\"v\":\"8.0.0\",\"seq\":%" PRIu32 ",\"mode\":\"%s\",\"band\":%u"
 		",\"elapsed_ms\":%" PRIu32 ",\"ble\":{\"c80\":%u,\"sp\":%u,\"c40\":%u"
 		",\"m1\":%" PRIu32 ",\"m2\":%" PRIu32 ",\"dh\":%" PRIu32
 		",\"adv\":%" PRIu32 ",\"aux\":%" PRIu32 ",\"g\":%d,\"db\":[",
@@ -2459,7 +2593,7 @@ static void format_aperture_json(const sdr_run_result_t *res, char *buf, int buf
 	const noradar_ap_result_t *a = &res->ap;
 	int off = snprintf(
 		buf, (size_t)buf_len,
-		"{\"ok\":%s,\"v\":\"7.0.0\",\"seq\":%" PRIu32 ",\"mode\":\"%s\",\"band\":%u"
+		"{\"ok\":%s,\"v\":\"8.0.0\",\"seq\":%" PRIu32 ",\"mode\":\"%s\",\"band\":%u"
 		",\"elapsed_ms\":%" PRIu32 ",\"ap\":{\"f1\":%ld,\"f2\":%ld,\"p1\":%d,\"p2\":%d"
 		",\"ppb\":%ld,\"g\":%d,\"sp\":\"%u/%u\",\"M\":%u,\"dual\":%u,\"xv\":%u"
 		",\"s1\":%.1f,\"s2\":%.1f,\"c1\":%.1f,\"c2\":%.1f,\"xc\":%.1f"
@@ -2529,9 +2663,47 @@ static void append_sd_json_suffix(const sdr_run_result_t *res, char *buf, int bu
 	}
 }
 
+static void format_presence_json(const sdr_run_result_t *res, char *buf, int buf_len)
+{
+	const nopres_result_t *p = &res->pres;
+	(void)snprintf(
+		buf, (size_t)buf_len,
+		"{\"ok\":%s,\"v\":\"8.0.0\",\"seq\":%" PRIu32 ",\"mode\":\"%s\",\"band\":%u"
+		",\"elapsed_ms\":%" PRIu32 ",\"pres\":{\"st\":\"%s\",\"ch\":%u,\"g\":%d"
+		",\"t80\":\"%u/%u\",\"th\":[%u,%u,%u],\"td\":[%.1f,%.1f,%.1f]"
+		",\"c40\":%" PRIu32 ",\"fr\":%" PRIu32 ",\"lk\":%u,\"df\":%u"
+		",\"dw\":%.1f,\"rd\":%.3f,\"cv\":%.3f,\"eg\":%.2f,\"cd\":%.3f"
+		",\"rb\":%.1f,\"rs\":%.1f,\"rf\":%.2g,\"hb\":%.1f,\"hs\":%.1f,\"ms\":%.1f}}",
+		res->ok ? "true" : "false", res->seq, sdr_mode_name(res->mode),
+		(unsigned)res->band, res->elapsed_ms, nopres_state_name(p->state),
+		(unsigned)p->ch, (int)p->gain,
+		(unsigned)p->tri_ok, (unsigned)p->tri_try,
+		(unsigned)p->tri_hits[0], (unsigned)p->tri_hits[1], (unsigned)p->tri_hits[2],
+		(double)sdr_clamp_finite_db(p->tri_db[0]),
+		(double)sdr_clamp_finite_db(p->tri_db[1]),
+		(double)sdr_clamp_finite_db(p->tri_db[2]),
+		p->caps_40m, p->frames_total, (unsigned)p->n_links, (unsigned)p->dom_frames,
+		(double)(isfinite(p->dwell_s) ? p->dwell_s : 0.0f),
+		(double)(isfinite(p->csi_rms_diff) ? p->csi_rms_diff : 0.0f),
+		(double)(isfinite(p->amp_cv) ? p->amp_cv : 0.0f),
+		(double)(isfinite(p->eigen_ratio) ? p->eigen_ratio : 0.0f),
+		(double)(isfinite(p->corr_drop) ? p->corr_drop : 0.0f),
+		(double)(isfinite(p->resp_bpm) ? p->resp_bpm : 0.0f),
+		(double)sdr_clamp_finite_db(p->resp_snr_db),
+		(double)(isfinite(p->resp_fap) ? p->resp_fap : 1.0f),
+		(double)(isfinite(p->hr_bpm) ? p->hr_bpm : 0.0f),
+		(double)sdr_clamp_finite_db(p->hr_snr_db),
+		(double)sdr_clamp_finite_db(p->mot_snr_db));
+}
+
 void sdr_format_result_json(const sdr_run_result_t *res, char *buf, int buf_len)
 {
 	if (buf_len <= 0) return;
+	if (res->pres_active) {
+		format_presence_json(res, buf, buf_len);
+		append_sd_json_suffix(res, buf, buf_len);
+		return;
+	}
 	if (res->spec_n > 0u) {
 		format_spectrum_json(res, buf, buf_len);
 		append_sd_json_suffix(res, buf, buf_len);
@@ -2564,7 +2736,7 @@ void sdr_format_result_json(const sdr_run_result_t *res, char *buf, int buf_len)
 	}
 	int off = snprintf(
 		buf, (size_t)buf_len,
-		"{\"ok\":%s,\"v\":\"7.0.0\",\"seq\":%" PRIu32 ",\"mode\":\"%s\",\"band\":%u"
+		"{\"ok\":%s,\"v\":\"8.0.0\",\"seq\":%" PRIu32 ",\"mode\":\"%s\",\"band\":%u"
 		",\"elapsed_ms\":%" PRIu32 ",\"xtal_ppb\":%" PRId32
 		",\"l24_caps\":%" PRIu32 ",\"l24_pkts\":%" PRIu32
 		",\"nr_pts\":%" PRIu32 ",\"nr_cells\":%" PRIu32 ",\"nr_mib\":%u,\"nr_sib1\":%u"

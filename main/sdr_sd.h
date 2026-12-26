@@ -8,6 +8,7 @@
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
+#include <stdio.h>
 
 #include "sdr_runner.h"
 
@@ -35,5 +36,6 @@ bool sdr_sd_save_raw_iq(uint32_t mhz, uint32_t rate_msps, const uint32_t *words,
 bool sdr_sd_stage_app(const char *filename, char *err, size_t err_cap);
 
 void sdr_sd_list_apps(void);
+void sdr_dump_pres_json(const sdr_run_result_t *res, const char *app_name, FILE *fp);
 
 #endif /* SDR_SD_H_ */

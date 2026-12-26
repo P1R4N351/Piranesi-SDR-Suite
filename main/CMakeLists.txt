@@ -10,8 +10,9 @@ idf_component_register(SRCS "app_main.c" "sdr_runner.c" "sdr_sd.c"
                             "noradar/noradar_lte.c" "noradar/noradar_pbr.c"
                             "no802154/no802154_phy.c"
                             "noble/noble_phy.c"
+                            "nopresence/nopresence.c"
                        INCLUDE_DIRS "." "lora24" "sdr_nr"
-                                    "droneid" "shockburst" "ccsds" "dsn" "noradar" "no802154" "noble"
+                                    "droneid" "shockburst" "ccsds" "dsn" "noradar" "no802154" "noble" "nopresence"
                        REQUIRES esp_sdr sdr_os esp_timer heap freertos nvs_flash app_update esp_partition
                                 esp_driver_gpio esp_driver_spi esp_driver_i2c esp_driver_sdspi sdmmc fatfs esp_app_format)
 
@@ -47,3 +48,7 @@ set_source_files_properties(noble/noble_phy.c
                             PROPERTIES COMPILE_OPTIONS "-O2;-Wall;-Wextra;-Werror")
 set_source_files_properties(noble/noble_phy.c
                             PROPERTIES COMPILE_DEFINITIONS "NOBLE_RX_ONLY=1")
+set_source_files_properties(nopresence/nopresence.c
+                            PROPERTIES COMPILE_OPTIONS "-O2;-Wall;-Wextra;-Werror")
+set_source_files_properties(nopresence/nopresence.c
+                            PROPERTIES COMPILE_DEFINITIONS "NOPRESENCE_RX_ONLY=1")

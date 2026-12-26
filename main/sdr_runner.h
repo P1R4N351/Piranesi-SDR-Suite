@@ -13,6 +13,7 @@
 
 #include "no802154.h"
 #include "noble.h"
+#include "nopresence.h"
 #include "noradar.h"
 
 #define SDR_SPEC_MAX_PTS    210U
@@ -157,6 +158,9 @@ typedef struct {
 	int32_t ap_ppb;
 	int16_t ap_gain;
 	noradar_ap_result_t ap;
+	/* NoPresence raw-IQ 40/80 MS/s passive Wi-Fi presence & micro-Doppler */
+	uint8_t pres_active;
+	nopres_result_t pres;
 	/* microSD lossless persistence metadata */
 	uint8_t sd_saved;
 	uint32_t sd_bytes;
@@ -170,6 +174,7 @@ void sdr_set_saved_xtal_ppb(int32_t ppb);
 void sdr_run_selftest(sdr_run_result_t *res);
 void sdr_run_no802154(uint16_t band, int64_t deadline_us, sdr_run_result_t *res);
 void sdr_run_noble(uint16_t band, int64_t deadline_us, sdr_run_result_t *res);
+void sdr_run_nopresence(uint16_t band_or_ch, int64_t deadline_us, sdr_run_result_t *res);
 void sdr_run_noaperture(uint16_t band, int64_t deadline_us, sdr_run_result_t *res);
 void sdr_run_lora24(uint8_t mode, int64_t deadline_us, sdr_run_result_t *res);
 void sdr_run_lora24_dwell(uint32_t mhz, int32_t if_khz, int bw_khz, int sf, int secs,

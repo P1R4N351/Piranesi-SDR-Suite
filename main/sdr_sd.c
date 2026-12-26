@@ -11,6 +11,83 @@
 #include <stdio.h>
 #include <string.h>
 
+static void write_fnum(FILE *fp, float v, int prec)
+{
+	char b[24];
+	(void)sdr_json_finite_or_null(b, sizeof(b), v, prec);
+	(void)fputs(b, fp);
+}
+
+static void write_farr(FILE *fp, const float *arr, int n, int prec)
+{
+	(void)fputc('[', fp);
+	for (int i = 0; i < n; i++) {
+		if (i > 0) (void)fputc(',', fp);
+		write_fnum(fp, arr[i], prec);
+	}
+	(void)fputc(']', fp);
+}
+
+static void write_pres_section(FILE *fp, const sdr_run_result_t *res)
+{
+	const nopres_result_t *p = &res->pres;
+	fprintf(fp, ",\"pres\":{\"state\":\"%s\",\"ch\":%u,\"mhz\":%u,\"gain\":%d"
+		",\"tri_ok\":%u,\"tri_try\":%u,\"tri_hits\":[%u,%u,%u],\"tri_db\":",
+		nopres_state_name(p->state), (unsigned)p->ch, (unsigned)p->mhz, (int)p->gain,
+		(unsigned)p->tri_ok, (unsigned)p->tri_try,
+		(unsigned)p->tri_hits[0], (unsigned)p->tri_hits[1], (unsigned)p->tri_hits[2]);
+	write_farr(fp, p->tri_db, NOPRES_TRI_CH, 2);
+	fprintf(fp, ",\"caps_40m\":%" PRIu32 ",\"frames_total\":%" PRIu32
+		",\"diag\":[%" PRIu32 ",%" PRIu32 ",%" PRIu32 ",%" PRIu32 "]"
+		",\"n_links\":%u,\"dom_link\":%u,\"dom_frames\":%u,\"dwell_s\":",
+		p->caps_40m, p->frames_total,
+		p->diag_stf, p->diag_rej_snr, p->diag_rej_grd, p->diag_rej_sm,
+		(unsigned)p->n_links,
+		(unsigned)p->dom_link, (unsigned)p->dom_frames);
+	write_fnum(fp, p->dwell_s, 3);
+	(void)fputs(",\"eff_rate_hz\":", fp); write_fnum(fp, p->eff_rate_hz, 2);
+	(void)fputs(",\"csi_rms_diff\":", fp); write_fnum(fp, p->csi_rms_diff, 4);
+	(void)fputs(",\"amp_cv\":", fp); write_fnum(fp, p->amp_cv, 4);
+	(void)fputs(",\"eigen_ratio\":", fp); write_fnum(fp, p->eigen_ratio, 4);
+	(void)fputs(",\"corr_drop\":", fp); write_fnum(fp, p->corr_drop, 4);
+	(void)fputs(",\"resp_hz\":", fp); write_fnum(fp, p->resp_hz, 3);
+	(void)fputs(",\"resp_bpm\":", fp); write_fnum(fp, p->resp_bpm, 2);
+	(void)fputs(",\"resp_snr_db\":", fp); write_fnum(fp, p->resp_snr_db, 2);
+	(void)fputs(",\"resp_fap\":", fp); write_fnum(fp, p->resp_fap, 5);
+	(void)fputs(",\"hr_hz\":", fp); write_fnum(fp, p->hr_hz, 3);
+	(void)fputs(",\"hr_bpm\":", fp); write_fnum(fp, p->hr_bpm, 2);
+	(void)fputs(",\"hr_snr_db\":", fp); write_fnum(fp, p->hr_snr_db, 2);
+	(void)fputs(",\"hr_fap\":", fp); write_fnum(fp, p->hr_fap, 5);
+	(void)fputs(",\"mot_hz\":", fp); write_fnum(fp, p->mot_hz, 3);
+	(void)fputs(",\"mot_snr_db\":", fp); write_fnum(fp, p->mot_snr_db, 2);
+	(void)fputs(",\"links\":[", fp);
+	int lk_out = 0;
+	for (int l = 0; l < NOPRES_MAX_LINKS; l++) {
+		if (!p->links[l].active) continue;
+		fprintf(fp, "%s{\"id\":%d,\"frames\":%u,\"cfo_ppm\":", lk_out ? "," : "", l,
+			(unsigned)p->links[l].frames);
+		write_fnum(fp, p->links[l].cfo_ppm, 2);
+		(void)fputs(",\"snr_db\":", fp); write_fnum(fp, p->links[l].snr_db_avg, 2);
+		(void)fputc('}', fp);
+		lk_out++;
+	}
+	(void)fputs("],\"h_mag_52\":", fp); write_farr(fp, p->h_mag_52, NOPRES_SUBCARRIERS, 4);
+	(void)fputs(",\"h_std_52\":", fp); write_farr(fp, p->h_std_52, NOPRES_SUBCARRIERS, 4);
+	(void)fputs(",\"psd_ls\":", fp); write_farr(fp, p->psd_ls, NOPRES_PSD_BINS, 3);
+	(void)fputs(",\"ts_s\":", fp); write_farr(fp, p->ts_s, (int)p->n_series, 3);
+	(void)fputs(",\"y_pca1\":", fp); write_farr(fp, p->y_pca1, (int)p->n_series, 4);
+	(void)fputc('}', fp);
+}
+
+void sdr_dump_pres_json(const sdr_run_result_t *res, const char *app_name, FILE *fp)
+{
+	if (!res || !fp) return;
+	fprintf(fp, "{\"v\":\"8.0.0\",\"app\":\"%s\"", app_name ? app_name : "piranesi-sdr");
+	write_pres_section(fp, res);
+	(void)fputs("}\n", fp);
+	(void)fflush(fp);
+}
+
 #if defined(SDR_BOARD_WATCHER) && SDR_BOARD_WATCHER
 
 #include <dirent.h>
@@ -188,23 +265,6 @@ void sdr_sd_unmount(void)
 	}
 }
 
-static void write_fnum(FILE *fp, float v, int prec)
-{
-	char b[24];
-	(void)sdr_json_finite_or_null(b, sizeof(b), v, prec);
-	(void)fputs(b, fp);
-}
-
-static void write_farr(FILE *fp, const float *arr, int n, int prec)
-{
-	(void)fputc('[', fp);
-	for (int i = 0; i < n; i++) {
-		if (i > 0) (void)fputc(',', fp);
-		write_fnum(fp, arr[i], prec);
-	}
-	(void)fputc(']', fp);
-}
-
 static void write_ble_section(FILE *fp, const sdr_run_result_t *res)
 {
 	fprintf(fp, ",\"ble\":{\"c80\":%u,\"sp\":%u,\"c40\":%u,\"m1\":%" PRIu32
@@ -343,6 +403,7 @@ static void write_other_section(FILE *fp, const sdr_run_result_t *res)
 
 static const char *pick_run_tag(const sdr_run_result_t *res)
 {
+	if (res->pres_active) return "pres";
 	if (res->ble_active) return "ble";
 	if (res->ap_active) return "ap80";
 	if (res->radar_active) return "radar";
@@ -365,12 +426,13 @@ bool sdr_sd_save_run(const sdr_run_result_t *res, const char *app_name,
 	(void)snprintf(dst_path, sizeof(dst_path), "%s/%s", SDR_SD_DATA_DIR, fname);
 	FILE *fp = fopen(tmp_path, "wb");
 	if (!fp) return false;
-	fprintf(fp, "{\"v\":\"7.0.0\",\"app\":\"%s\",\"seq\":%" PRIu32
+	fprintf(fp, "{\"v\":\"8.0.0\",\"app\":\"%s\",\"seq\":%" PRIu32
 		",\"mode\":\"%s\",\"band\":%u,\"ok\":%s,\"elapsed_ms\":%" PRIu32
 		",\"reason\":\"%s\"",
 		app_name ? app_name : "piranesi-sdr", res->seq, sdr_mode_name(res->mode),
 		(unsigned)res->band, res->ok ? "true" : "false", res->elapsed_ms, res->reason);
-	if (res->ble_active) write_ble_section(fp, res);
+	if (res->pres_active) write_pres_section(fp, res);
+	else if (res->ble_active) write_ble_section(fp, res);
 	else if (res->ap_active) write_ap_section(fp, res);
 	else if (res->radar_active) write_radar_section(fp, res);
 	else write_other_section(fp, res);

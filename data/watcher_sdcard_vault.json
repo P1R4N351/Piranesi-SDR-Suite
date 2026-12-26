@@ -5,7 +5,7 @@
   "sdr_suite_version": "7.0.0",
   "sd_app_vault": {
     "directory": "/sdcard/piranesi/apps/",
-    "staging_transport": "HTTP binary pull over local bridge (paced 2,048 B / 80 ms writes, 500 ms final ACK settle)",
+    "staging_transport": "HTTP binary pull over local bridge (refined to 1,024 B [<1 MSS] / 80 ms writes, 500 ms settle, awaited wait_closed())",
     "transport_root_cause": "Unpaced 15.7-23.0 KB TCP bursts (cwnd=10) triggered immediate peer retransmissions (bytes_retrans=3,720-7,960, cwnd=1, backoff=5, rto=7,200 ms), stalling both the HTTP stream and sibling WebSocket past the 10 s read timeout. Pacing to 2 KiB / 80 ms (~25 KB/s) achieved 3/3 apps + canary fault test on attempt 1/4 each in 2m01s.",
     "apps": [
       {
