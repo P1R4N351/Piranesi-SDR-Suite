@@ -172,12 +172,13 @@ static bool dispatch_cli(char *line)
 		while (*arg == ' ') arg++;
 	}
 	if (line[0] == '\0' || strcmp(line, "help") == 0) {
-		printf("Commands: help | status | selftest | spectrum <f0> <f1> [step] | chronos | radar [band] | zigbee | 802154 | lora24 [elrs|lora|all] | dwell <mhz> <if> <bw> <sf> [s] | nr_scan [band] | droneid | shockburst | sband | dsn | corr <ppb> | stay | return\n");
+		printf("Commands: help | status | selftest | spectrum <f0> <f1> [step] | chronos | radar [band] | aperture [band] | zigbee | 802154 | ble [41|66] | lora24 [elrs|lora|all] | dwell <mhz> <if> <bw> <sf> [s] | nr_scan [band] | droneid | shockburst | sband | dsn | corr <ppb> | stay | return\n");
 	} else if (strcmp(line, "status") == 0) {
-		printf("[STATUS] v5.0.0 ready=%d freq=%" PRIu32 " corr=%" PRId32 " lte=%u zig=%" PRIu32 "/%" PRIu32 " nr=%" PRIu32 "/%" PRIu32
+		printf("[STATUS] v6.0.0 ready=%d freq=%" PRIu32 " corr=%" PRId32 " lte=%u zig=%" PRIu32 "/%" PRIu32 " ble=%" PRIu32 "/%" PRIu32 " nr=%" PRIu32 "/%" PRIu32
 		       " sib1=%u l24=%" PRIu32 "/%" PRIu32 " did=%" PRIu32 " sb=%" PRIu32 " dsn=%" PRIu32 "\n",
 		       esp_sdr_ready ? 1 : 0, esp_sdr_get_freq(), esp_sdr_get_freq_corr_ppb(),
-		       (unsigned)g_res.lte_n, g_res.zig_sfd, g_res.zig_crc, g_res.nr_pts, g_res.nr_cells,
+		       (unsigned)g_res.lte_n, g_res.zig_sfd, g_res.zig_crc, g_res.ble_crc1m, g_res.ble_crc2m,
+		       g_res.nr_pts, g_res.nr_cells,
 		       (unsigned)g_res.nr_sib1, g_res.l24_caps, g_res.l24_pkts,
 		       g_res.did_hits, g_res.sb_hits, g_res.dsn_hits);
 	} else if (strcmp(line, "chronos") == 0) {
@@ -185,9 +186,15 @@ static bool dispatch_cli(char *line)
 	} else if (strcmp(line, "radar") == 0) {
 		const uint16_t b = (arg && arg[0]) ? (uint16_t)atoi(arg) : 66u;
 		sdr_run_noradar(b, 0, &g_res);
+	} else if (strcmp(line, "aperture") == 0) {
+		const uint16_t b = (arg && arg[0]) ? (uint16_t)atoi(arg) : 66u;
+		sdr_run_noaperture(b, 0, &g_res);
 	} else if (strcmp(line, "zigbee") == 0 || strcmp(line, "802154") == 0) {
 		const uint16_t b = (arg && arg[0]) ? (uint16_t)atoi(arg) : 2u;
 		sdr_run_no802154(b, 0, &g_res);
+	} else if (strcmp(line, "ble") == 0) {
+		const uint16_t b = (arg && arg[0]) ? (uint16_t)atoi(arg) : 41u;
+		sdr_run_noble(b, 0, &g_res);
 	} else if (strcmp(line, "spectrum") == 0) {
 		uint32_t f0 = 1842u, f1 = 2246u, step = 2u;
 		if (arg) (void)sscanf(arg, "%" PRIu32 " %" PRIu32 " %" PRIu32, &f0, &f1, &step);
@@ -270,9 +277,13 @@ static void run_autonomous(uint8_t mode, uint16_t dur_s, uint16_t band, int64_t 
 	} else if (mode == SDR_MODE_LORA24_ELRS &&
 		   (band == 2u || band == 7u || band == 41u || band == 66u)) {
 		sdr_run_noradar(band, deadline, &g_res);
-	} else if (mode == SDR_MODE_LORA24_LORA &&
-		   (band == 2u || band == 7u || band == 41u || band == 66u)) {
+	} else if (mode == SDR_MODE_LORA24_LORA && band == 2u) {
 		sdr_run_no802154(band, deadline, &g_res);
+	} else if (mode == SDR_MODE_LORA24_LORA && (band == 41u || band == 66u)) {
+		sdr_run_noble(band, deadline, &g_res);
+	} else if (mode == SDR_MODE_LORA24_ALL &&
+		   (band == 2u || band == 7u || band == 41u || band == 66u)) {
+		sdr_run_noaperture(band, deadline, &g_res);
 	} else if (mode == SDR_MODE_LORA24_ELRS || mode == SDR_MODE_LORA24_LORA ||
 		   mode == SDR_MODE_LORA24_ALL) {
 		sdr_run_lora24(mode, deadline, &g_res);
@@ -337,7 +348,7 @@ void app_main(void)
 		sdr_set_saved_xtal_ppb(saved_ppb);
 	}
 
-	printf("\n[SDR] piranesi-sdr v5.0.0 | slot=%s return=%s | mode=%s(%" PRIu8 ") band=%u seq=%" PRIu32 " dur=%us saved_ppb=%ld\n",
+	printf("\n[SDR] piranesi-sdr v6.0.0 | slot=%s return=%s | mode=%s(%" PRIu8 ") band=%u seq=%" PRIu32 " dur=%us saved_ppb=%ld\n",
 	       running ? running->label : "?", g_return_part ? g_return_part->label : "?",
 	       sdr_mode_name(mode), mode, (unsigned)band, seq, (unsigned)dur_s, (long)saved_ppb);
 	printf("[SDR] press ENTER or 'u' in 2s for USB CLI\n");

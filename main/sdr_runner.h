@@ -12,6 +12,7 @@
 #include <stdint.h>
 
 #include "no802154.h"
+#include "noble.h"
 #include "noradar.h"
 
 #define SDR_SPEC_MAX_PTS    210U
@@ -126,6 +127,34 @@ typedef struct {
 	uint16_t zig_ch_crc[NO802154_NUM_CH];
 	uint8_t zig_pkt_n;
 	sdr_zig_pkt_t zig_pkts[SDR_ZIG_MAX_PKTS];
+	/* NoBLE simultaneous 34-ch 80 MS/s / 18-ch 40 MS/s wideband BLE SDR */
+	uint8_t ble_active;
+	uint16_t ble_c80;
+	uint16_t ble_c40;
+	uint16_t ble_span80_ok;
+	uint32_t ble_crc1m;
+	uint32_t ble_crc2m;
+	uint32_t ble_dhop;
+	uint32_t ble_adv;
+	uint32_t ble_aux;
+	int16_t ble_gain;
+	int8_t ble_ch_db[NOBLE_NUM_CH];
+	uint16_t ble_ch_hits[NOBLE_NUM_CH];
+	uint8_t ble_pkt_n;
+	noble_pkt_t ble_pkts[12];
+	uint8_t ble_hop_n;
+	noble_hop_pair_t ble_hops[4];
+	/* NoAperture 80 MS/s dual-carrier interferometer & 1D CLEAN super-resolution */
+	uint8_t ap_active;
+	uint16_t ap_span80_ok;
+	uint16_t ap_span80_try;
+	int32_t ap_f1_khz;
+	int32_t ap_f2_khz;
+	int16_t ap_pci1;
+	int16_t ap_pci2;
+	int32_t ap_ppb;
+	int16_t ap_gain;
+	noradar_ap_result_t ap;
 	char reason[24];
 } sdr_run_result_t;
 
@@ -134,6 +163,8 @@ bool sdr_radio_ensure_init(void);
 void sdr_set_saved_xtal_ppb(int32_t ppb);
 void sdr_run_selftest(sdr_run_result_t *res);
 void sdr_run_no802154(uint16_t band, int64_t deadline_us, sdr_run_result_t *res);
+void sdr_run_noble(uint16_t band, int64_t deadline_us, sdr_run_result_t *res);
+void sdr_run_noaperture(uint16_t band, int64_t deadline_us, sdr_run_result_t *res);
 void sdr_run_lora24(uint8_t mode, int64_t deadline_us, sdr_run_result_t *res);
 void sdr_run_lora24_dwell(uint32_t mhz, int32_t if_khz, int bw_khz, int sf, int secs,
 			  sdr_run_result_t *res);

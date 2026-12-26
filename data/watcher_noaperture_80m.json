@@ -1,0 +1,99 @@
+{
+  "schema": "piranesi.sdr-noaperture/v1",
+  "hardware": "ESP32-S3 (Seeed SenseCAP Watcher, bare internal 2.4 GHz PCB antenna, zero external SDR)",
+  "environment": "6th-floor indoor workshop beneath rooftop cellular site",
+  "firmware": "Piranesi-SDR-Suite v6.0.0",
+  "standalone_release": "P1R4N351/NoRadar v1.2.0",
+  "dsp_architecture": {
+    "mode": "Single-LO 80 MS/s dual-carrier cellular interferometer + 1D Complex Hogbom CLEAN",
+    "carrier_separation_mhz": 30.0,
+    "ifft_grid": "4096-pt at 15 kHz spacing (61.44 MHz, dR = 4.879435 m/tap, exact integer LTE DC-skip bins)",
+    "phase_referencing": "Jointly references Carrier 1 to Carrier 2 RX LO phase -(p2 - dw*m) when xcoh >= 14.0 dB",
+    "clean_solver": "Complex Hogbom CLEAN (80 iters, gain=0.20, Gaussian clean beam sigma_r >= 0.75 taps)",
+    "object_footprint": {
+      "noradar_pbr_text_rodata_bytes": 16496,
+      "noradar_pbr_bss_bytes": 0,
+      "noradar_lte_text_rodata_bytes": 13283,
+      "max_xtensa_stack_bytes": 560
+    }
+  },
+  "host_verification": {
+    "compiler_flags": "-std=c11 -O2 -Wall -Wextra -Werror -Wconversion -Wno-sign-conversion",
+    "sync_pure_direct_path": {
+      "xcoh_db": 18.1,
+      "measured_dt_ns": 18.2,
+      "expected_dt_ns": 18.0,
+      "error_ns": 0.2
+    },
+    "two_path_80m_superres": {
+      "true_paths_m": [
+        0.0,
+        24.4
+      ],
+      "dual_lock": 1,
+      "coh_db": [
+        18.1,
+        18.1
+      ],
+      "xcoh_db": 18.1,
+      "fwhm_single_m": 92.6,
+      "fwhm_clean_m": 6.3,
+      "resolution_gain_x": 14.8,
+      "peaks": [
+        {
+          "range_m": 0.0,
+          "rel_db": 0.0
+        },
+        {
+          "range_m": 24.4,
+          "rel_db": -11.8
+        },
+        {
+          "range_m": 14.6,
+          "rel_db": -17.7,
+          "note": "grating residual"
+        },
+        {
+          "range_m": 34.2,
+          "rel_db": -17.8,
+          "note": "grating residual"
+        }
+      ]
+    },
+    "fault_injections": "6/6 PASS"
+  },
+  "live_capture": {
+    "seq": 33,
+    "mode": "lora24_all",
+    "band": 66,
+    "elapsed_ms": 48138,
+    "cb_tripped": false,
+    "f1_khz": 2117000,
+    "f2_khz": 2132500,
+    "pci1": 94,
+    "pci2": 94,
+    "xtal_ppb": -6493,
+    "gain": 52,
+    "span80_probes": "10/10",
+    "span80_ok": 10,
+    "span80_try": 10,
+    "pulses_captured": 64,
+    "dual_lock": 0,
+    "snr1_db_raw": "-inf",
+    "snr2_db_raw": "-inf",
+    "snr1_db": null,
+    "snr2_db": null,
+    "coh1_db": -90.0,
+    "coh2_db": -90.0,
+    "xcoh_db_reported_vacuous": 18.1,
+    "xcoh_valid": false,
+    "sync_dt_ns": 0.0,
+    "delta_ppb": 0.0,
+    "fwhm_single_m": 0.0,
+    "fwhm_clean_m": 0.0,
+    "peaks": [],
+    "dirty_hex": "000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+    "clean_hex": "000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+    "root_cause_honest_null": "10/10 live 80 MS/s 3-bank span probes succeeded (89/89 cumulative with seq=31 = 100.0% hardware seam reliability) and PCI=94 locked at -6493 ppb (consistent with seq=27..30). However, dual_lock=0 due to three specific firmware issues scheduled for v6.0.1: (1) 45 s band=66 scan expired after locking 2132.5 MHz before reaching 2162.5 MHz, falling back to empty guard bucket 2117.0 MHz; (2) capture_ap80_cpi() omitted the full-subframe trigger-to-sample bias calibration (t_sf0_cal) used by sdr_run_noradar(), so u0 - jit fell outside [0, 7680 - 5333] and extract_crs_80m() returned all zeros for h1/h2 (coh1=coh2=-90.0 dB, snr1=snr2=-inf, vacuous zero-phase xcoh=10*log10(64)=18.1 dB \u2014 explicitly marked invalid); (3) printf emitted non-RFC-8259 unquoted -inf (wrapped as last_json_raw by the bridge). Note: xcoh_db=18.1 in raw telemetry is a vacuous zero-vector artifact, NOT a real cross-carrier phase lock."
+  }
+}

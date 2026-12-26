@@ -1,24 +1,24 @@
 {
-  "schema": "piranesi.sdr-campaign/v5",
-  "firmware_version": "5.0.0",
-  "ota_sweeps_completed": 30,
-  "ota_auto_returns": 31,
+  "schema": "piranesi.sdr-campaign/v6",
+  "firmware_version": "6.0.0",
+  "ota_sweeps_completed": 33,
+  "ota_auto_returns": 34,
   "circuit_breaker_trips": 0,
   "builds": {
     "sensecap_watcher": {
-      "bin_bytes": 367120,
-      "bin_hex": "0x59a10",
+      "bin_bytes": 386128,
+      "bin_hex": "0x5e450",
       "ota_slot_bytes": 6291456,
-      "free_pct": 94.2,
-      "sha256": "10b800ab32901d90ca11149e4627a607ec366d9946cb26237420c31709e1875e",
+      "free_pct": 93.9,
+      "sha256": "62af1134f576b3607c7129c6493923539874ac766e786f5e6e1671de9d4a91bb",
       "no_tx_cmake": "PASS"
     },
     "m5sticks3": {
-      "bin_bytes": 366944,
-      "bin_hex": "0x59960",
+      "bin_bytes": 385936,
+      "bin_hex": "0x5e390",
       "ota_slot_bytes": 3145728,
-      "free_pct": 88.3,
-      "sha256": "d5b746e86c742991df2d794488595f70bccb37048b1d6aedc4b55aa75997924a",
+      "free_pct": 87.7,
+      "sha256": "c9e989cf6b5a54da9694f9388a2099351fcd4285de9b90296df8a3616098d5f1",
       "no_tx_cmake": "PASS"
     }
   },
@@ -1148,13 +1148,381 @@
         "rd": "e9eaf1e9e9dfece700e8ece8e6f1e8eaf3f1f2f3f5eaf5f500f1ece9e9f1f0e0f8f7f7f5f6f5f7fc00f5f3f4e5f1f6effaf7f7f3f5f9f6fe00f5f3f8f3eef7f5f9f3f6eceef9f0fc00f1ecf7f5eff6f5f1eaf4e9eff5eeef00f1e2f5f3f2eff0e8e8f4ebecebf6f800f6eaf4f6f3ecf1f3ebf6e7e6e0f6ff00f5edf4faf0ecf2f6eff6ecdbe5f1ff00ebeceffaece8f3f7f3f4f4e3e8eafa00f2eaeaf5f0e0eef4f4f6f4e4e9e9eb00faebf6f0f3def4e7f3f4eee4eae6df00fbeef8f4f3ddf6e6f0ece7ece9dae900f7f2f5f3ebd8f5f1edebecf3e9e3eb00f7f5ece9e9dcf1f3e2f1eef5f0f0ea00f7f5eff0f0e8eff2edf2ebf4f5f6df00f3f0eff1eef1ee"
       },
       "phase": "v5.0.0"
+    },
+    {
+      "ok": true,
+      "v": "6.0.0",
+      "seq": 31,
+      "mode": "lora24_lora",
+      "band": 41,
+      "elapsed_ms": 89384,
+      "ble": {
+        "c80": 79,
+        "sp": 79,
+        "c40": 120,
+        "m1": 21,
+        "m2": 0,
+        "dh": 2,
+        "adv": 21,
+        "aux": 0,
+        "g": 52,
+        "db": [
+          -35,
+          -35,
+          -35,
+          -35,
+          -35,
+          -34,
+          -33,
+          -34,
+          -36,
+          -36,
+          -34,
+          -35,
+          -33,
+          -32,
+          -30,
+          -29,
+          -29,
+          -29,
+          -30,
+          -32,
+          -34,
+          -34,
+          -37,
+          -37,
+          -35,
+          -33,
+          -30,
+          -30,
+          -31,
+          -30,
+          -30,
+          -33,
+          -35,
+          -36,
+          -40,
+          -40,
+          -39,
+          -35,
+          -34,
+          -35
+        ],
+        "h": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          3,
+          8,
+          10
+        ],
+        "p": [
+          [
+            38,
+            1,
+            12,
+            -3.8,
+            0.39
+          ],
+          [
+            39,
+            1,
+            12,
+            -4.8,
+            0.45
+          ],
+          [
+            37,
+            1,
+            35,
+            -17.5,
+            0.42
+          ],
+          [
+            39,
+            1,
+            23,
+            10.3,
+            0.43
+          ],
+          [
+            38,
+            1,
+            24,
+            -3.5,
+            0.46
+          ],
+          [
+            39,
+            1,
+            12,
+            -4.3,
+            0.46
+          ],
+          [
+            39,
+            1,
+            6,
+            -32.5,
+            0.41
+          ],
+          [
+            39,
+            1,
+            37,
+            -4.7,
+            0.44
+          ]
+        ],
+        "hp": []
+      },
+      "phase": "v6.0.0"
+    },
+    {
+      "ok": true,
+      "v": "6.0.0",
+      "seq": 32,
+      "mode": "lora24_lora",
+      "band": 66,
+      "elapsed_ms": 90246,
+      "ble": {
+        "c80": 0,
+        "sp": 0,
+        "c40": 231,
+        "m1": 24,
+        "m2": 0,
+        "dh": 0,
+        "adv": 24,
+        "aux": 0,
+        "g": 48,
+        "db": [
+          -40,
+          -41,
+          -41,
+          -39,
+          -38,
+          -37,
+          -38,
+          -40,
+          -41,
+          -43,
+          -38,
+          -37,
+          -35,
+          -34,
+          -96,
+          -96,
+          -96,
+          -96,
+          -96,
+          -96,
+          -96,
+          -96,
+          -45,
+          -46,
+          -43,
+          -42,
+          -39,
+          -38,
+          -38,
+          -36,
+          -36,
+          -40,
+          -42,
+          -41,
+          -45,
+          -44,
+          -43,
+          -38,
+          -38,
+          -39
+        ],
+        "h": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          13,
+          8,
+          3
+        ],
+        "p": [
+          [
+            37,
+            1,
+            12,
+            2,
+            0.4
+          ],
+          [
+            37,
+            1,
+            34,
+            -0.9,
+            0.43
+          ],
+          [
+            37,
+            1,
+            24,
+            -3.3,
+            0.46
+          ],
+          [
+            37,
+            1,
+            37,
+            -2.2,
+            0.44
+          ],
+          [
+            38,
+            1,
+            37,
+            -2.8,
+            0.43
+          ],
+          [
+            37,
+            1,
+            12,
+            10.1,
+            0.4
+          ],
+          [
+            37,
+            1,
+            37,
+            -16.1,
+            0.42
+          ],
+          [
+            37,
+            1,
+            37,
+            -14,
+            0.41
+          ]
+        ],
+        "hp": [
+          [
+            37,
+            38,
+            625,
+            -2.5,
+            0.43
+          ]
+        ]
+      },
+      "phase": "v6.0.0"
+    },
+    {
+      "ok": true,
+      "v": "6.0.0",
+      "seq": 33,
+      "mode": "lora24_all",
+      "band": 66,
+      "elapsed_ms": 48138,
+      "ap": {
+        "f1": 2117000,
+        "f2": 2132500,
+        "p1": 94,
+        "p2": 94,
+        "ppb": -6493,
+        "g": 52,
+        "sp": "10/10",
+        "M": 64,
+        "dual": 0,
+        "s1": null,
+        "s2": null,
+        "c1": -90.0,
+        "c2": -90.0,
+        "xc": 18.1,
+        "dt": 0.0,
+        "dppb": 0.0,
+        "fs": 0.0,
+        "fc": 0.0,
+        "pk": [],
+        "drt": "000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+        "cln": "000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+        "xcoh_valid": false
+      },
+      "phase": "v6.0.0",
+      "note": "10/10 80 MS/s spans OK (89/89 total); PCI=94 -6493 ppb; honest dual_lock=0 (t_sf0_cal omission + 45s scan fallback + vacuous zero-vector xcoh=18.1 + raw -inf)"
     }
   ],
-  "ota_sweeps_attempted": 31,
-  "ota_clean_completions": 30,
+  "ota_sweeps_attempted": 34,
+  "ota_clean_completions": 33,
   "circuit_breaker_trips_total": 1,
   "circuit_breaker_trips_v5_final": 0,
-  "circuit_breaker_note": "1 pre-fix CB trip caught on seq=26 (No802154 span seam overflow, panic code 4, clean auto-return to ota_1). After fixing and clearing CB (resetting expected_seq 26 -> 25), 5/5 fixed v5.0.0 sweeps (device seq=26..30) returned cleanly with 0 CB trips.",
+  "circuit_breaker_note": "1 pre-fix CB trip caught on v5 seq=26 (No802154 span seam overflow, panic code 4, clean auto-return to ota_1). After fixing and clearing CB (resetting expected_seq 26 -> 25), 5/5 fixed v5.0.0 sweeps (seq=26..30) and 3/3 v6.0.0 sweeps (seq=31..33) returned cleanly with 0 CB trips (34/34 total auto-returns).",
   "noradar_v1_1_host_verification": {
     "version": "1.1.0",
     "delta27_control_v1_0_4": "FAIL (expected): supp=14.3 dB | peak0: R=39.0m fD=-100.00Hz SNR=30.7dB (exit 134)",
@@ -1276,5 +1644,140 @@
         "bss": 0
       }
     }
+  },
+  "circuit_breaker_trips_v6_final": 0,
+  "noble_v1_0_host_verification": {
+    "version": "1.0.0",
+    "compiler_flags": "-std=c11 -O2 -Wall -Wextra -Werror -Wconversion -Wno-sign-conversion",
+    "algebraic_ch37": "whit0=0x8d crc24=0x285504",
+    "test_40m_18ch_hop_ofdm": "5/5 CRC-24 (4x 1M + 1x 2M), 1/1 data-hop, 0 OFDM false triggers, 1/1 24MHz hop-pair (dt=440.0us)",
+    "test_80m_34ch_64mhz": "4/4 simultaneous across 64 MHz, 0 adjacent bleed",
+    "fault_injections": "6/6 rejected cleanly",
+    "max_xtensa_stack_bytes": 256
+  },
+  "noradar_v1_2_host_verification": {
+    "version": "1.2.0",
+    "compiler_flags": "-std=c11 -O2 -Wall -Wextra -Werror -Wconversion -Wno-sign-conversion",
+    "noaperture_sync": "xcoh=18.1dB dt=18.2ns (exp 18.0)",
+    "noaperture_80m": "dual=1 coh=[18.1,18.1]dB xcoh=18.1dB fwhm=92.6m -> 6.3m (14.8x) peak0=0.0m(0.0dB) peak1=24.4m(-11.8dB)",
+    "fault_injections": "6/6 PASS",
+    "max_xtensa_stack_bytes": 560
+  },
+  "object_sizes_watcher_v6": {
+    "objects": {
+      "app_main.c.obj": {
+        "text": 4859,
+        "data": 0,
+        "bss": 2953
+      },
+      "sdr_runner.c.obj": {
+        "text": 33240,
+        "data": 0,
+        "bss": 8
+      },
+      "ccsds/ccsds_phy.c.obj": {
+        "text": 2497,
+        "data": 0,
+        "bss": 0
+      },
+      "ccsds/ccsds_tables.c.obj": {
+        "text": 974,
+        "data": 0,
+        "bss": 0
+      },
+      "droneid/droneid_phy.c.obj": {
+        "text": 8096,
+        "data": 0,
+        "bss": 0
+      },
+      "droneid/droneid_tables.c.obj": {
+        "text": 3233,
+        "data": 0,
+        "bss": 0
+      },
+      "dsn/dsn_phy.c.obj": {
+        "text": 4116,
+        "data": 0,
+        "bss": 0
+      },
+      "dsn/dsn_rs.c.obj": {
+        "text": 3046,
+        "data": 0,
+        "bss": 0
+      },
+      "lora24/lora24_phy.c.obj": {
+        "text": 7030,
+        "data": 0,
+        "bss": 0
+      },
+      "lora24/lora24_tables.c.obj": {
+        "text": 2075,
+        "data": 0,
+        "bss": 0
+      },
+      "no802154/no802154_phy.c.obj": {
+        "text": 6704,
+        "data": 0,
+        "bss": 0
+      },
+      "noble/noble_phy.c.obj": {
+        "text": 7096,
+        "data": 0,
+        "bss": 0
+      },
+      "noradar/noradar_lte.c.obj": {
+        "text": 13283,
+        "data": 0,
+        "bss": 0
+      },
+      "noradar/noradar_pbr.c.obj": {
+        "text": 16496,
+        "data": 0,
+        "bss": 0
+      },
+      "sdr_nr/nr_ldpc.c.obj": {
+        "text": 3621,
+        "data": 0,
+        "bss": 0
+      },
+      "sdr_nr/nr_pdcch_pdsch.c.obj": {
+        "text": 8034,
+        "data": 0,
+        "bss": 0
+      },
+      "sdr_nr/nr_polar.c.obj": {
+        "text": 3356,
+        "data": 0,
+        "bss": 0
+      },
+      "sdr_nr/nr_sib1.c.obj": {
+        "text": 1130,
+        "data": 0,
+        "bss": 0
+      },
+      "sdr_nr/nr_ssb.c.obj": {
+        "text": 11235,
+        "data": 0,
+        "bss": 131
+      },
+      "sdr_nr/nr_tables.c.obj": {
+        "text": 9142,
+        "data": 0,
+        "bss": 0
+      },
+      "shockburst/sb_phy.c.obj": {
+        "text": 3772,
+        "data": 0,
+        "bss": 0
+      },
+      "shockburst/sb_tables.c.obj": {
+        "text": 1183,
+        "data": 0,
+        "bss": 0
+      }
+    },
+    "nine_phy_stacks_total_text_rodata_bytes": 116119,
+    "nine_phy_stacks_total_text_rodata_kib": 113.4,
+    "nine_phy_stacks_total_bss_bytes": 131
   }
 }

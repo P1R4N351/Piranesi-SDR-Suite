@@ -256,6 +256,86 @@ void noradar_synth_radar_cpi(noradar_pulse_t *pulses, uint16_t n_pulses,
 			     float noise_sigma, bool random_lo_phase, uint32_t *seed);
 #endif
 
+/* ---- NoRadar v1.2.0 / NoAperture: 80 MS/s Dual-Carrier Interferometer & 1D CLEAN ---- */
+#define NORADAR_FS_80M          80000000.0f
+#define NORADAR_LEAD_80M        2000U   /* 25 us @ 80 MS/s */
+#define NORADAR_SYM_U_80M       5333U   /* 2048 * 80 / 30.72 = 5333.33 */
+#define NORADAR_AP_S0_LEN       7680U   /* 96 us @ 80 MS/s (covers 25 us lead + 66.67 us sym 0) */
+#define NORADAR_AP_MAX_PULSES   64U
+#define NORADAR_AP_IFFT_N       4096    /* 4096 * 15 kHz = 61.44 MHz -> exact LTE grid, dR = 4.8794 m/tap */
+#define NORADAR_AP_TAPS         48      /* 0..229.3 m near-field super-resolution window */
+#define NORADAR_CLEAN_MAX_ITERS 80
+
+typedef struct {
+	uint32_t s0[NORADAR_AP_S0_LEN];
+	int32_t timing_err_cyc;
+} noradar_ap_pulse_t;
+
+typedef struct {
+	float range_m;
+	float rel_db;
+} noradar_ap_peak_t;
+
+typedef struct {
+	bool ok;
+	bool dual_lock;
+	uint16_t pulses;
+	uint16_t nprb1;
+	uint16_t nprb2;
+	int32_t sep_khz;
+	float range_res_m;
+	float snr1_db;
+	float snr2_db;
+	float coh1_db;
+	float coh2_db;
+	float xcoh_db;
+	float sync_dt_ns;
+	float cfo1_hz;
+	float cfo2_hz;
+	float delta_ppb;
+	float fwhm_single_m;
+	float fwhm_clean_m;
+	float dirty_db[NORADAR_AP_TAPS];
+	float clean_db[NORADAR_AP_TAPS];
+	uint8_t dirty_hex[NORADAR_AP_TAPS];
+	uint8_t clean_hex[NORADAR_AP_TAPS];
+	uint8_t n_peaks;
+	noradar_ap_peak_t peaks[4];
+} noradar_ap_result_t;
+
+typedef struct {
+	float h1[NORADAR_AP_MAX_PULSES][2 * NORADAR_MAX_CRS];
+	float h2[NORADAR_AP_MAX_PULSES][2 * NORADAR_MAX_CRS];
+	float h1_avg[2 * NORADAR_MAX_CRS];
+	float h1_joint[2 * NORADAR_MAX_CRS];
+	float h2_avg[2 * NORADAR_MAX_CRS];
+	float gold[2 * (110 + NORADAR_MAX_CRS)];
+	float ref[2 * NORADAR_MAX_CRS];
+	int kpos[NORADAR_MAX_CRS];
+	float grid[2 * NORADAR_AP_IFFT_N];
+	float psf[2 * NORADAR_AP_IFFT_N];
+	float dirty[2 * NORADAR_AP_TAPS];
+	float resid[2 * NORADAR_AP_TAPS];
+	float cc[2 * NORADAR_AP_TAPS];
+	float single_p[NORADAR_AP_TAPS];
+	float clean_p[NORADAR_AP_TAPS];
+} noradar_ap_ws_t;
+
+bool noradar_process_dual80_cpi(const noradar_ap_pulse_t *pulses, uint16_t n_pulses,
+				int pci1, int nprb1, float if1_hz,
+				int pci2, int nprb2, float if2_hz,
+				float cfo_init_hz, float prf_hz,
+				noradar_ap_ws_t *ws, noradar_ap_result_t *res);
+
+#ifndef NORADAR_RX_ONLY
+void noradar_synth_dual80_cpi(noradar_ap_pulse_t *pulses, uint16_t n_pulses,
+			      int pci, int nprb1, float if1_hz,
+			      int nprb2, float if2_hz, float prf_hz,
+			      const float *path_m, const float *path_amp, int n_paths,
+			      float sync_dt_ns, float noise_sigma,
+			      bool random_lo_phase, uint32_t *seed);
+#endif
+
 #ifdef __cplusplus
 }
 #endif
