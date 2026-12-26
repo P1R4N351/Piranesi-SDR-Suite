@@ -8,6 +8,7 @@
 
 #define DSN_CONV_G1 0x79U
 #define DSN_CONV_G2 0x5BU
+#define DSN_DC_NOTCH_BINS 4U
 
 const dsn_craft_t DSN_CRAFT_CATALOG[] = {
     { "DSCOVR",       2215U,    0.0f, "S-Band EESS" },
@@ -81,10 +82,18 @@ bool dsn_carrier_scan_16m(const int16_t *iq, size_t n_samps, float min_snr_db,
     if (segs > 16U) segs = 16U;
     for (size_t s = 0U; s < segs; s++) {
         size_t base = s * DSN_FFT_N;
+        float si_sum = 0.0f;
+        float sq_sum = 0.0f;
+        for (uint32_t k = 0U; k < DSN_FFT_N; k++) {
+            si_sum += (float)iq[2U * (base + k)];
+            sq_sum += (float)iq[2U * (base + k) + 1U];
+        }
+        float mi = si_sum / (float)DSN_FFT_N;
+        float mq = sq_sum / (float)DSN_FFT_N;
         for (uint32_t k = 0U; k < DSN_FFT_N; k++) {
             float w = 0.5f - 0.5f * cosf((float)(2.0 * M_PI * (double)k / (double)DSN_FFT_N));
-            ws->u.fft.re[k] = (float)iq[2U * (base + k)] * w;
-            ws->u.fft.im[k] = (float)iq[2U * (base + k) + 1U] * w;
+            ws->u.fft.re[k] = ((float)iq[2U * (base + k)] - mi) * w;
+            ws->u.fft.im[k] = ((float)iq[2U * (base + k) + 1U] - mq) * w;
         }
         fft_1024(ws->u.fft.re, ws->u.fft.im);
         for (uint32_t k = 0U; k < DSN_FFT_N; k++) {
@@ -95,27 +104,35 @@ bool dsn_carrier_scan_16m(const int16_t *iq, size_t n_samps, float min_snr_db,
 
     float sum = 0.0f;
     float peak = 0.0f;
-    uint32_t peak_k = 0U;
+    uint32_t peak_k = DSN_DC_NOTCH_BINS;
+    uint32_t valid_bins = 0U;
     for (uint32_t k = 0U; k < DSN_FFT_N; k++) {
         float p = ws->u.fft.psd[k] / (float)segs;
         ws->u.fft.psd[k] = p;
+        if (k < DSN_DC_NOTCH_BINS || k > (DSN_FFT_N - DSN_DC_NOTCH_BINS)) {
+            continue;
+        }
+        valid_bins++;
         sum += p;
         if (p > peak) {
             peak = p;
             peak_k = k;
         }
     }
-    float mean = (sum - peak) / (float)(DSN_FFT_N - 1U);
+    float mean = (valid_bins > 1U) ? ((sum - peak) / (float)(valid_bins - 1U)) : 0.0f;
     if (mean < 1e-6f || peak < 1e-6f) {
         return false;
     }
     float snr_db = 10.0f * log10f(peak / mean);
-    float yL = ws->u.fft.psd[(peak_k + DSN_FFT_N - 1U) & (DSN_FFT_N - 1U)];
-    float yR = ws->u.fft.psd[(peak_k + 1U) & (DSN_FFT_N - 1U)];
-    float den = yL - 2.0f * peak + yR;
-    float frac = (fabsf(den) > 1e-6f) ? (0.5f * (yL - yR) / den) : 0.0f;
-    if (frac < -0.5f) frac = -0.5f;
-    if (frac > 0.5f) frac = 0.5f;
+    float frac = 0.0f;
+    if (peak_k != DSN_DC_NOTCH_BINS && peak_k != (DSN_FFT_N - DSN_DC_NOTCH_BINS)) {
+        float yL = ws->u.fft.psd[(peak_k + DSN_FFT_N - 1U) & (DSN_FFT_N - 1U)];
+        float yR = ws->u.fft.psd[(peak_k + 1U) & (DSN_FFT_N - 1U)];
+        float den = yL - 2.0f * peak + yR;
+        frac = (fabsf(den) > 1e-6f) ? (0.5f * (yL - yR) / den) : 0.0f;
+        if (frac < -0.5f) frac = -0.5f;
+        if (frac > 0.5f) frac = 0.5f;
+    }
     int32_t signed_k = (peak_k > DSN_FFT_N / 2U)
         ? ((int32_t)peak_k - (int32_t)DSN_FFT_N)
         : (int32_t)peak_k;

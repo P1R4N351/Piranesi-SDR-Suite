@@ -253,7 +253,7 @@ int nr_ssb_pss_search(const uint32_t *words, int n, float at_off_hz, int u_ssb,
 					out->best[r].nid2 = r;
 					out->best[r].metric = bm;
 					out->best[r].cfo_hz = (float)shift * hz_bin;
-					out->best[r].pos_raw = from + bp * d;
+					out->best[r].pos_raw = from + bp * d + (d - 1);
 				}
 			}
 		}
@@ -495,9 +495,9 @@ int nr_ssb_decode(const uint32_t *words, int n, int at_raw, int nid2, float hz,
 	if (best_met <= 0.05f) return 0;
 	out->cfo_hz = hz + best_cfo;
 	out->snr_db = 10.0f * log10f(best_met / (1.001f - best_met));
-	out->pss_raw_pos = (from < 0 ? 0 : from) + best_pos * d;
-
 	const int d2 = 2 / u_ssb;
+	out->pss_raw_pos = (from < 0 ? 0 : from) + best_pos * d + (d - d2);
+
 	const int start = out->pss_raw_pos - 24 * d2;
 	float *x = work_buf;
 	float *y = work_buf + 4800;

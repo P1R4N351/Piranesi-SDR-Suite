@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: AGPL-3.0-or-later */
-/* Piranesi-SDR-Suite v2.0.0 entry point: fail-safe dual-OTA auto-return, NVS job dispatch,
- * hard watchdog timer, Frontiers 1-6 RX collection, and interactive USB/UART CLI. */
+/* Piranesi-SDR-Suite v3.0.0 entry point: fail-safe dual-OTA auto-return, NVS job dispatch,
+ * hard watchdog timer, Frontiers 1-6 RX collection, 810 MHz spectrum survey, and USB/UART CLI. */
 #include <inttypes.h>
 #include <stdbool.h>
 #include <stdint.h>
@@ -18,6 +18,7 @@
 #include "nvs.h"
 #include "nvs_flash.h"
 
+#include "sdr_os.h"
 #include "sdr_runner.h"
 #include "sdr_swap_nvs.h"
 
@@ -167,13 +168,18 @@ static bool dispatch_cli(char *line)
 		while (*arg == ' ') arg++;
 	}
 	if (line[0] == '\0' || strcmp(line, "help") == 0) {
-		printf("Commands: help | status | selftest | lora24 [elrs|lora|all] | dwell <mhz> <if> <bw> <sf> [s] | nr_scan [band] | droneid | shockburst | sband | dsn | corr <ppb> | stay | return\n");
+		printf("Commands: help | status | selftest | spectrum <f0> <f1> [step] | lora24 [elrs|lora|all] | dwell <mhz> <if> <bw> <sf> [s] | nr_scan [band] | droneid | shockburst | sband | dsn | corr <ppb> | stay | return\n");
 	} else if (strcmp(line, "status") == 0) {
-		printf("[STATUS] v2.0.0 ready=%d freq=%" PRIu32 " corr=%" PRId32 " l24=%" PRIu32 "/%" PRIu32
-		       " nr=%" PRIu32 "/%" PRIu32 " did=%" PRIu32 " sb=%" PRIu32 " sband=%" PRIu32 " dsn=%" PRIu32 "\n",
+		printf("[STATUS] v3.0.0 ready=%d freq=%" PRIu32 " corr=%" PRId32 " l24=%" PRIu32 "/%" PRIu32
+		       " nr=%" PRIu32 "/%" PRIu32 " sib1=%u did=%" PRIu32 " sb=%" PRIu32 " sband=%" PRIu32 " dsn=%" PRIu32 "\n",
 		       esp_sdr_ready ? 1 : 0, esp_sdr_get_freq(), esp_sdr_get_freq_corr_ppb(),
 		       g_res.l24_caps, g_res.l24_pkts, g_res.nr_pts, g_res.nr_cells,
-		       g_res.did_hits, g_res.sb_hits, g_res.sband_hits, g_res.dsn_hits);
+		       (unsigned)g_res.nr_sib1, g_res.did_hits, g_res.sb_hits, g_res.sband_hits, g_res.dsn_hits);
+	} else if (strcmp(line, "spectrum") == 0) {
+		uint32_t f0 = 1842u, f1 = 2246u, step = 2u;
+		if (arg) (void)sscanf(arg, "%" PRIu32 " %" PRIu32 " %" PRIu32, &f0, &f1, &step);
+		if (step < 1u) step = 1u;
+		sdr_run_spectrum(f0, f1, step, 0, &g_res);
 	} else if (strcmp(line, "selftest") == 0) {
 		sdr_run_selftest(&g_res);
 	} else if (strcmp(line, "lora24") == 0) {
@@ -254,14 +260,17 @@ static void run_autonomous(uint8_t mode, uint16_t dur_s, uint16_t band, int64_t 
 	} else if (mode == SDR_MODE_NR_SCAN) {
 		sdr_run_nr_scan(band, deadline, &g_res);
 	} else if (mode == SDR_MODE_ALL) {
-		if (band == 1u) {
-			sdr_run_droneid(deadline, &g_res);
-		} else if (band == 2u) {
-			sdr_run_shockburst(deadline, &g_res);
-		} else if (band == 3u) {
-			sdr_run_sband(deadline, &g_res);
-		} else if (band == 4u) {
+		if (band == 2u) {
+			sdr_run_spectrum(1842u, 2246u, 2u, deadline, &g_res);
+		} else if (band == 7u) {
+			sdr_run_spectrum(2247u, 2651u, 2u, deadline, &g_res);
+		} else if (band == 41u) {
 			sdr_run_dsn(deadline, &g_res);
+		} else if (band == 66u) {
+			const int64_t slice = ((int64_t)dur_s * 1000000LL) / 3LL;
+			sdr_run_droneid(t_start + slice, &g_res);
+			sdr_run_shockburst(t_start + 2LL * slice, &g_res);
+			sdr_run_sband(deadline, &g_res);
 		} else {
 			const int64_t slice = ((int64_t)dur_s * 1000000LL) / 6LL;
 			sdr_run_lora24(SDR_MODE_LORA24_ALL, t_start + slice, &g_res);
@@ -285,6 +294,7 @@ void app_main(void)
 {
 	const int64_t t_start = esp_timer_get_time();
 	const esp_partition_t *running = NULL;
+	sdr_os_init();
 	init_nvs_and_arm_return(&running);
 
 	uint8_t mode = SDR_MODE_USB;
@@ -298,8 +308,11 @@ void app_main(void)
 	g_res.band = band;
 	g_res.best_pci = -1;
 	g_res.best_sfn = -1;
+	g_res.best_kssb = -1;
+	g_res.sib1_mcc = -1;
+	g_res.sib1_mnc = -1;
 
-	printf("\n[SDR] piranesi-sdr v2.0.0 | slot=%s return=%s | mode=%s(%" PRIu8 ") band=%u seq=%" PRIu32 " dur=%us\n",
+	printf("\n[SDR] piranesi-sdr v3.0.0 | slot=%s return=%s | mode=%s(%" PRIu8 ") band=%u seq=%" PRIu32 " dur=%us\n",
 	       running ? running->label : "?", g_return_part ? g_return_part->label : "?",
 	       sdr_mode_name(mode), mode, (unsigned)band, seq, (unsigned)dur_s);
 	printf("[SDR] press ENTER or 'u' in 2s for USB CLI\n");

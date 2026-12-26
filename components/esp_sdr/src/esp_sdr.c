@@ -223,6 +223,23 @@ int esp_sdr_set_freq(uint32_t mhz)
 	if (!rx_frequency_valid(mhz)) return -EINVAL;
 	sdr_mutex_lock(&esp_sdr_lock);
 	esp_sdr_freq_mhz = mhz;
+	esp_sdr_fofs_khz = 0;
+	ret = esp_sdr_retune();
+	if (ret == 0 && !pll_in_window()) ret = -ERANGE;
+	sdr_mutex_unlock(&esp_sdr_lock);
+	return ret;
+}
+
+int esp_sdr_set_freq_khz(uint32_t khz)
+{
+	const uint32_t mhz = (khz + 500U) / 1000U;
+	const int32_t fofs = (int32_t)khz - (int32_t)(mhz * 1000U);
+	int ret;
+
+	if (!rx_frequency_valid(mhz)) return -EINVAL;
+	sdr_mutex_lock(&esp_sdr_lock);
+	esp_sdr_freq_mhz = mhz;
+	esp_sdr_fofs_khz = fofs;
 	ret = esp_sdr_retune();
 	if (ret == 0 && !pll_in_window()) ret = -ERANGE;
 	sdr_mutex_unlock(&esp_sdr_lock);

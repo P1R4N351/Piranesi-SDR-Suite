@@ -25,7 +25,7 @@ foreach(map "${home_dir}=~" "${idf_dir}=/IDF" "${repo}=.")
   endif()
 endforeach()
 
-set(PROJECT_VER "2.0.0")
+set(PROJECT_VER "3.0.0")
 project(piranesi-sdr)
 
 add_custom_command(TARGET ${CMAKE_PROJECT_NAME}.elf POST_BUILD

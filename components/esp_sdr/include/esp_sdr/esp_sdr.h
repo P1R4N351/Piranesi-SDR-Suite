@@ -42,6 +42,9 @@ extern bool esp_sdr_ready;
  * -ERANGE: tuned but the VCO ended outside its window (still locks ~12 MHz beyond). */
 int esp_sdr_set_freq(uint32_t mhz);
 
+/** Tune the shared LO to an exact kHz frequency (splits into whole MHz + signed kHz offset). */
+int esp_sdr_set_freq_khz(uint32_t khz);
+
 /** @return Current LO frequency in MHz. */
 uint32_t esp_sdr_get_freq(void);
 
