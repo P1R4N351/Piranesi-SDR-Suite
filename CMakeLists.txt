@@ -13,6 +13,7 @@ set(SDKCONFIG_DEFAULTS
     "${CMAKE_CURRENT_LIST_DIR}/sdkconfig.defaults"
     "${CMAKE_CURRENT_LIST_DIR}/sdkconfig.${SDR_BOARD}")
 
+set(SDKCONFIG "${CMAKE_BINARY_DIR}/sdkconfig")
 include($ENV{IDF_PATH}/tools/cmake/project.cmake)
 idf_build_set_property(MINIMAL_BUILD ON)
 
@@ -25,7 +26,7 @@ foreach(map "${home_dir}=~" "${idf_dir}=/IDF" "${repo}=.")
   endif()
 endforeach()
 
-set(PROJECT_VER "3.0.0")
+set(PROJECT_VER "4.0.0")
 project(piranesi-sdr)
 
 add_custom_command(TARGET ${CMAKE_PROJECT_NAME}.elf POST_BUILD

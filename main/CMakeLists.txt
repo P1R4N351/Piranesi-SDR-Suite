@@ -7,8 +7,9 @@ idf_component_register(SRCS "app_main.c" "sdr_runner.c"
                             "shockburst/sb_tables.c" "shockburst/sb_phy.c"
                             "ccsds/ccsds_tables.c" "ccsds/ccsds_phy.c"
                             "dsn/dsn_rs.c" "dsn/dsn_phy.c"
+                            "noradar/noradar_lte.c" "noradar/noradar_pbr.c"
                        INCLUDE_DIRS "." "lora24" "sdr_nr"
-                                    "droneid" "shockburst" "ccsds" "dsn"
+                                    "droneid" "shockburst" "ccsds" "dsn" "noradar"
                        REQUIRES esp_sdr sdr_os esp_timer heap freertos nvs_flash app_update esp_partition)
 
 set_source_files_properties(
@@ -31,3 +32,7 @@ set_source_files_properties(ccsds/ccsds_phy.c
                             PROPERTIES COMPILE_DEFINITIONS "CCSDS_RX_ONLY=1")
 set_source_files_properties(dsn/dsn_rs.c dsn/dsn_phy.c
                             PROPERTIES COMPILE_DEFINITIONS "DSN_RX_ONLY=1")
+set_source_files_properties(noradar/noradar_lte.c noradar/noradar_pbr.c
+                            PROPERTIES COMPILE_OPTIONS "-O2;-Wall;-Wextra;-Werror")
+set_source_files_properties(noradar/noradar_lte.c noradar/noradar_pbr.c
+                            PROPERTIES COMPILE_DEFINITIONS "NORADAR_RX_ONLY=1")

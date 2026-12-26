@@ -1,25 +1,63 @@
 {
-  "schema": "piranesi.sdr-campaign/v3",
-  "firmware_version": "3.0.0",
-  "ota_sweeps_completed": 14,
-  "ota_auto_returns": 14,
+  "schema": "piranesi.sdr-campaign/v4",
+  "firmware_version": "4.0.0",
+  "ota_sweeps_completed": 23,
+  "ota_auto_returns": 23,
   "circuit_breaker_trips": 0,
   "builds": {
     "sensecap_watcher": {
-      "bin_bytes": 327872,
-      "bin_hex": "0x500c0",
+      "bin_bytes": 357552,
+      "bin_hex": "0x574b0",
       "ota_slot_bytes": 6291456,
-      "free_pct": 95,
-      "sha256": "0648ca0fac9b59ff227bc914fff3a9fa08886310f6397776165dc080116ae189",
+      "free_pct": 94.3,
+      "sha256": "fdd6584d20ec607b030fd9cbfdbf2461c5676ec2bccdcc7a32c5136cbff52bf9",
       "no_tx_cmake": "PASS"
     },
     "m5sticks3": {
-      "bin_bytes": 327664,
-      "bin_hex": "0x4fff0",
+      "bin_bytes": 357344,
+      "bin_hex": "0x573e0",
       "ota_slot_bytes": 3145728,
-      "free_pct": 90,
-      "sha256": "8f5f24912d4617c12f0b0185bcabad4bcfa606e5d87d573e5cee3ed0f890c879",
+      "free_pct": 88.6,
+      "sha256": "fe0a529367e9fb88067587523d0d105e274f326d102f50d18e30600c6e50622e",
       "no_tx_cmake": "PASS"
+    }
+  },
+  "noradar_host_verification": {
+    "version": "1.0.4",
+    "compiler_flags": "-std=c11 -O2 -Wall -Wextra -Werror -Wconversion -Wno-sign-conversion",
+    "fdd_4port": "ok=1 pci=317 nprb=100 ports=4 sfn=742 (exp 742) cfo=18461Hz (err 41Hz) u0_err=3",
+    "mix_hz_check": "+500kHz->PCI=215 (pbch=10197), -300kHz->PCI=84 sf=5 OK",
+    "tdd_2port": "ok=1 pci=122 nprb=50 ports=2 sfn=309 (exp 309) cfo=-12091Hz (err 9Hz)",
+    "crs_autodetect": "nprb=100 (exp 100) ports=4 (exp 4)",
+    "pdp_mimo": "dR=13.01m 0m=0.0dB 65m(t5)=-10.7dB 234m(t18)=-15.9dB tau_rms=134.9ns MIMO=[0.0,-2.4,-5.6,-7.4]dB",
+    "rd_radar_random_lo": "coh=21.1dB clutter_supp=26.5dB snr=70.8dB peak0: R=104.1m fD=+18.75Hz SNR=31.7dB",
+    "fault_injections": "6/6 PASS"
+  },
+  "noradar_rf_linearity_ablation": {
+    "seq16_gain_auto": {
+      "pss": 0.24,
+      "sss": 0.0,
+      "pts": 94,
+      "cells": 0,
+      "note": "Wi-Fi AGC parked high (+30 dB floor) without 802.11 STF"
+    },
+    "seq17_g60_lpf0": {
+      "pss": 0.27,
+      "sss": 0.0,
+      "pts": 70,
+      "cells": 0,
+      "g": 60,
+      "rms": 99.9,
+      "note": "LNA/mixer compression + 5-zone aliasing + PSRAM FFT"
+    },
+    "seq18_g48_lpf_auto_sram": {
+      "pss": 0.99,
+      "sss": 0.86,
+      "pts": 262,
+      "cells": 2,
+      "g": 48,
+      "rms": 14.1,
+      "note": "Linear gain + LPF_AUTO + 16 KiB internal-SRAM FFT"
     }
   },
   "nodsn_dc_notch_ablation": {
@@ -46,102 +84,112 @@
     "total_trials": 20,
     "max_xtensa_stack_bytes": 208
   },
-  "object_sizes_watcher_v3": {
-    "elf_total": {
-      "text": 255263,
-      "data": 72492,
-      "bss": 652497
+  "object_sizes_watcher_v4": {
+    "objects": {
+      "app_main.c.obj": {
+        "text": 4313,
+        "data": 0,
+        "bss": 1561
+      },
+      "sdr_runner.c.obj": {
+        "text": 23451,
+        "data": 0,
+        "bss": 4
+      },
+      "ccsds/ccsds_phy.c.obj": {
+        "text": 2497,
+        "data": 0,
+        "bss": 0
+      },
+      "ccsds/ccsds_tables.c.obj": {
+        "text": 974,
+        "data": 0,
+        "bss": 0
+      },
+      "droneid/droneid_phy.c.obj": {
+        "text": 8096,
+        "data": 0,
+        "bss": 0
+      },
+      "droneid/droneid_tables.c.obj": {
+        "text": 3233,
+        "data": 0,
+        "bss": 0
+      },
+      "dsn/dsn_phy.c.obj": {
+        "text": 4116,
+        "data": 0,
+        "bss": 0
+      },
+      "dsn/dsn_rs.c.obj": {
+        "text": 3046,
+        "data": 0,
+        "bss": 0
+      },
+      "lora24/lora24_phy.c.obj": {
+        "text": 7030,
+        "data": 0,
+        "bss": 0
+      },
+      "lora24/lora24_tables.c.obj": {
+        "text": 2075,
+        "data": 0,
+        "bss": 0
+      },
+      "noradar/noradar_lte.c.obj": {
+        "text": 13283,
+        "data": 0,
+        "bss": 0
+      },
+      "noradar/noradar_pbr.c.obj": {
+        "text": 8655,
+        "data": 0,
+        "bss": 0
+      },
+      "sdr_nr/nr_ldpc.c.obj": {
+        "text": 3621,
+        "data": 0,
+        "bss": 0
+      },
+      "sdr_nr/nr_pdcch_pdsch.c.obj": {
+        "text": 8034,
+        "data": 0,
+        "bss": 0
+      },
+      "sdr_nr/nr_polar.c.obj": {
+        "text": 3356,
+        "data": 0,
+        "bss": 0
+      },
+      "sdr_nr/nr_sib1.c.obj": {
+        "text": 1130,
+        "data": 0,
+        "bss": 0
+      },
+      "sdr_nr/nr_ssb.c.obj": {
+        "text": 11235,
+        "data": 0,
+        "bss": 131
+      },
+      "sdr_nr/nr_tables.c.obj": {
+        "text": 9142,
+        "data": 0,
+        "bss": 0
+      },
+      "shockburst/sb_phy.c.obj": {
+        "text": 3772,
+        "data": 0,
+        "bss": 0
+      },
+      "shockburst/sb_tables.c.obj": {
+        "text": 1183,
+        "data": 0,
+        "bss": 0
+      }
     },
-    "app_main.c.obj": {
-      "text": 4060,
-      "data": 0,
-      "bss": 457
-    },
-    "ccsds/ccsds_phy.c.obj": {
-      "text": 2497,
-      "data": 0,
-      "bss": 0
-    },
-    "ccsds/ccsds_tables.c.obj": {
-      "text": 974,
-      "data": 0,
-      "bss": 0
-    },
-    "droneid/droneid_phy.c.obj": {
-      "text": 8096,
-      "data": 0,
-      "bss": 0
-    },
-    "droneid/droneid_tables.c.obj": {
-      "text": 3233,
-      "data": 0,
-      "bss": 0
-    },
-    "dsn/dsn_phy.c.obj": {
-      "text": 4116,
-      "data": 0,
-      "bss": 0
-    },
-    "dsn/dsn_rs.c.obj": {
-      "text": 3046,
-      "data": 0,
-      "bss": 0
-    },
-    "lora24/lora24_phy.c.obj": {
-      "text": 7030,
-      "data": 0,
-      "bss": 0
-    },
-    "lora24/lora24_tables.c.obj": {
-      "text": 2075,
-      "data": 0,
-      "bss": 0
-    },
-    "sdr_nr/nr_ldpc.c.obj": {
-      "text": 3621,
-      "data": 0,
-      "bss": 0
-    },
-    "sdr_nr/nr_pdcch_pdsch.c.obj": {
-      "text": 8034,
-      "data": 0,
-      "bss": 0
-    },
-    "sdr_nr/nr_polar.c.obj": {
-      "text": 3356,
-      "data": 0,
-      "bss": 0
-    },
-    "sdr_nr/nr_sib1.c.obj": {
-      "text": 1130,
-      "data": 0,
-      "bss": 0
-    },
-    "sdr_nr/nr_ssb.c.obj": {
-      "text": 10216,
-      "data": 0,
-      "bss": 131
-    },
-    "sdr_nr/nr_tables.c.obj": {
-      "text": 9142,
-      "data": 0,
-      "bss": 0
-    },
-    "sdr_runner.c.obj": {
-      "text": 13448,
-      "data": 0,
-      "bss": 4
-    },
-    "shockburst/sb_phy.c.obj": {
-      "text": 3772,
-      "data": 0,
-      "bss": 0
-    },
-    "shockburst/sb_tables.c.obj": {
-      "text": 1183,
-      "data": 0,
-      "bss": 0
-    }
+    "seven_phy_stacks_total_text_rodata_bytes": 94478,
+    "seven_phy_stacks_total_text_rodata_kib": 92.26,
+    "seven_phy_stacks_total_bss_bytes": 131
   },
   "sweeps": [
     {
@@ -486,6 +534,292 @@
       "nr_sib1": 0,
       "best_pss": 0.109,
       "best_khz": 1952650,
+      "best_pci": -1,
+      "best_sfn": -1,
+      "best_kssb": -1,
+      "best_snr": 0,
+      "best_cfo": 0,
+      "did_caps": 0,
+      "did_hits": 0,
+      "sb_caps": 0,
+      "sb_hits": 0,
+      "sband_caps": 0,
+      "sband_hits": 0,
+      "dsn_caps": 0,
+      "dsn_hits": 0,
+      "dsn_pk_mhz": 0,
+      "dsn_pk_snr": 0,
+      "usb": false,
+      "reason": "done"
+    },
+    {
+      "ok": true,
+      "v": "4.0.0",
+      "seq": 15,
+      "mode": "all",
+      "band": 41,
+      "elapsed_ms": 90023,
+      "chronos": {
+        "pts": 94,
+        "n": 0,
+        "mean_ppb": 0,
+        "std": 0,
+        "drift": 0,
+        "cells": []
+      }
+    },
+    {
+      "ok": true,
+      "v": "4.0.0",
+      "seq": 16,
+      "mode": "all",
+      "band": 41,
+      "elapsed_ms": 90061,
+      "chronos": {
+        "pts": 94,
+        "n": 0,
+        "mean_ppb": 0,
+        "std": 0,
+        "drift": 0,
+        "pss": 0.24,
+        "sss": 0,
+        "sh": 0,
+        "vh": 0,
+        "mt": 0,
+        "bkhz": 1973200,
+        "bpci": -1,
+        "cells": []
+      }
+    },
+    {
+      "ok": true,
+      "v": "4.0.0",
+      "seq": 17,
+      "mode": "all",
+      "band": 41,
+      "elapsed_ms": 90104,
+      "chronos": {
+        "pts": 70,
+        "n": 0,
+        "mean_ppb": 0,
+        "std": 0,
+        "drift": 0,
+        "pss": 0.27,
+        "sss": 0,
+        "sh": 0,
+        "vh": 0,
+        "mt": 0,
+        "bkhz": 1975300,
+        "bpci": -1,
+        "g": 60,
+        "rms": 99.9,
+        "cells": []
+      }
+    },
+    {
+      "ok": true,
+      "v": "4.0.0",
+      "seq": 18,
+      "mode": "all",
+      "band": 41,
+      "elapsed_ms": 90012,
+      "chronos": {
+        "pts": 262,
+        "n": 2,
+        "mean_ppb": -6574,
+        "std": 48.8,
+        "drift": 2.37,
+        "pss": 0.99,
+        "sss": 0.86,
+        "sh": 3,
+        "vh": 2,
+        "mt": 8,
+        "bkhz": 1937500,
+        "bpci": 415,
+        "g": 48,
+        "rms": 14.1,
+        "cells": [
+          [
+            2605000,
+            415,
+            1,
+            0,
+            0,
+            -1,
+            9.9,
+            -6608
+          ],
+          [
+            1937500,
+            415,
+            0,
+            75,
+            2,
+            346,
+            19.5,
+            -6539
+          ]
+        ]
+      }
+    },
+    {
+      "ok": true,
+      "v": "4.0.0",
+      "seq": 19,
+      "mode": "lora24_elrs",
+      "band": 2,
+      "elapsed_ms": 54583,
+      "radar": {
+        "khz": 1937500,
+        "pci": 415,
+        "tdd": 0,
+        "prb": 75,
+        "p": 2,
+        "ppb": -6670,
+        "g": 44,
+        "M": 128,
+        "prf": 200,
+        "snr": 18.2,
+        "coh": 20,
+        "sup": 0.4,
+        "tau": 43,
+        "mimo": [
+          0,
+          0.8,
+          -99,
+          -99
+        ],
+        "rmin": -134.3,
+        "rmax": 8.7,
+        "pk": [
+          [
+            39,
+            -100,
+            10.8
+          ]
+        ],
+        "pdp": "fffce5a8b4bb94a3b69882adacaab5b490787787a0a4957e8f8265631d85989eaaaa99736e9ead99698b9ba3a49e7785",
+        "rd": "eff4edf2ecf5eee700eae1e6f4f5f0e4f3f4f2f5f3f7f0f100f5f5f0f6f9fcf1eef4f1f3f7f9f3f400faf7f3fafbf0f3f3f6f3f3f8f7f2ec00f9f1ecf9fbeef0eef3efeef7eef7f100f0f4faf8f8f8f4eef4f3f7f3f2f4f400f1f4faf8f5f8f6ecf6f2f5f5fceff300edf1f1f1f2f6f2edf4e7f7f9f9f6e900eeeef1f5f6f1f0eef4eff2f3f7faea00f3f6f4f3f6ecf2eae4eef3eff2f6e800ecf4f3f9f7f4f6ebeff4f5eceff3e600eaedebf6f0f1f0eff4f0f3f0f4f5e500e5e9ecf5f4e5f1eeebecf3f2fcf6ed00e2eae4eff3f2f5eaededf4f1f8f4e600ece8f0f2fcf2eaeef6f0f7f3ebebea00eee4e8f2fff9f3f2f6f2faf5fbefe800eef6ecf2fbf7f0"
+      }
+    },
+    {
+      "ok": true,
+      "v": "4.0.0",
+      "seq": 20,
+      "mode": "lora24_elrs",
+      "band": 41,
+      "elapsed_ms": 60230,
+      "radar": {
+        "khz": 0,
+        "pci": -1,
+        "tdd": 0,
+        "prb": 0,
+        "p": 0,
+        "ppb": 0,
+        "g": 0,
+        "M": 0,
+        "prf": 0,
+        "snr": 0,
+        "coh": 0,
+        "sup": 0,
+        "tau": 0,
+        "mimo": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "rmin": 0,
+        "rmax": 0,
+        "pk": [],
+        "pdp": "000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+        "rd": "00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+      }
+    },
+    {
+      "ok": true,
+      "v": "4.0.0",
+      "seq": 21,
+      "mode": "lora24_elrs",
+      "band": 2,
+      "elapsed_ms": 60046,
+      "radar": {
+        "khz": 0,
+        "pci": -1,
+        "tdd": 0,
+        "prb": 0,
+        "p": 0,
+        "ppb": 0,
+        "g": 0,
+        "M": 0,
+        "prf": 0,
+        "snr": 0,
+        "coh": 0,
+        "sup": 0,
+        "tau": 0,
+        "mimo": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "rmin": 0,
+        "rmax": 0,
+        "pk": [],
+        "pdp": "000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+        "rd": "00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+      }
+    },
+    {
+      "ok": true,
+      "v": "4.0.0",
+      "seq": 22,
+      "mode": "lora24_elrs",
+      "band": 2,
+      "elapsed_ms": 95069,
+      "radar": {
+        "khz": 0,
+        "pci": -1,
+        "tdd": 0,
+        "prb": 0,
+        "p": 0,
+        "ppb": 0,
+        "g": 0,
+        "M": 0,
+        "prf": 0,
+        "snr": 0,
+        "coh": 0,
+        "sup": 0,
+        "tau": 0,
+        "mimo": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "rmin": 0,
+        "rmax": 0,
+        "pk": [],
+        "pdp": "000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+        "rd": "00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+      }
+    },
+    {
+      "ok": true,
+      "v": "4.0.0",
+      "seq": 23,
+      "mode": "nr_scan",
+      "band": 0,
+      "elapsed_ms": 120102,
+      "xtal_ppb": 0,
+      "l24_caps": 0,
+      "l24_pkts": 0,
+      "nr_pts": 922,
+      "nr_cells": 0,
+      "nr_mib": 0,
+      "nr_sib1": 0,
+      "best_pss": 0.122,
+      "best_khz": 1940550,
       "best_pci": -1,
       "best_sfn": -1,
       "best_kssb": -1,

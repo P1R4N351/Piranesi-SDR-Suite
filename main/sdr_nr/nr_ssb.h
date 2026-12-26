@@ -65,6 +65,12 @@ void nr_ssb_pss_precompute(float *ref_fft);
 int nr_ssb_pss_search(const uint32_t *words, int n, float at_off_hz, int u_ssb,
 		      int shifts, const float *ref_fft, float *work_buf, nr_pss_hit_t *out);
 
+/* Grouped NR PSS search: mixes/FFTs once around center_off_hz and correlates up to 3 GSCNs
+ * simultaneously (rel_hz[g] within +-300 kHz of center_off_hz), sharing the forward FFT. */
+int nr_ssb_pss_search_group(const uint32_t *words, int n, float center_off_hz,
+			    const float *rel_hz, int n_gscn, int u_ssb, int shifts,
+			    const float *ref_fft, float *work_buf, nr_pss_hit_t *outs);
+
 /* Refine PSS timing/CFO, identify PCI via SSS, and decode PBCH/MIB (8 DMRS hypotheses).
  * work_buf must hold at least NR_SSB_DEC_WORK_FLOATS floats (36 KB).
  * Returns 0: no SSS, 1: SSS only, 2: MIB decoded. */

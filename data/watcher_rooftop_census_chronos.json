@@ -1,0 +1,254 @@
+{
+  "schema": "piranesi.sdr-chronos/v1",
+  "hardware": "ESP32-S3 (Seeed SenseCAP Watcher, bare internal 2.4 GHz PCB antenna, zero external SDR)",
+  "environment": "6th-floor indoor workshop beneath rooftop cellular site",
+  "firmware": "Piranesi-SDR-Suite v4.0.0",
+  "rf_linearity_bringup_ablation": [
+    {
+      "seq": 15,
+      "config": "Pre-SFBC-fix bring-up baseline",
+      "elapsed_ms": 90023,
+      "pts": 94,
+      "cells_decoded": 0,
+      "result": {
+        "ok": true,
+        "v": "4.0.0",
+        "seq": 15,
+        "mode": "all",
+        "band": 41,
+        "elapsed_ms": 90023,
+        "chronos": {
+          "pts": 94,
+          "n": 0,
+          "mean_ppb": 0,
+          "std": 0,
+          "drift": 0,
+          "cells": []
+        }
+      },
+      "root_cause": "Initial multi-band LTE search prior to SFBC/RF-linearity tuning and internal-SRAM FFT hooks."
+    },
+    {
+      "seq": 16,
+      "config": "ESP_SDR_RX_GAIN_AUTO (no 802.11 STF preamble)",
+      "elapsed_ms": 90061,
+      "pts": 94,
+      "best_pss": 0.24,
+      "best_sss": 0,
+      "cells_decoded": 0,
+      "result": {
+        "ok": true,
+        "v": "4.0.0",
+        "seq": 16,
+        "mode": "all",
+        "band": 41,
+        "elapsed_ms": 90061,
+        "chronos": {
+          "pts": 94,
+          "n": 0,
+          "mean_ppb": 0,
+          "std": 0,
+          "drift": 0,
+          "pss": 0.24,
+          "sss": 0,
+          "sh": 0,
+          "vh": 0,
+          "mt": 0,
+          "bkhz": 1973200,
+          "bpci": -1,
+          "cells": []
+        }
+      },
+      "root_cause": "Wi-Fi AGC parks near max gain (~76) without an 802.11 STF preamble, lifting the noise floor by ~+30 dB and masking LTE SSS."
+    },
+    {
+      "seq": 17,
+      "config": "Manual gain=60, lpf_code=0 (~40+ MHz analog LPF), PSRAM FFT scratch",
+      "elapsed_ms": 90104,
+      "pts": 70,
+      "gain": 60,
+      "iq_rms_lsb": 99.9,
+      "best_pss": 0.27,
+      "best_sss": 0,
+      "cells_decoded": 0,
+      "result": {
+        "ok": true,
+        "v": "4.0.0",
+        "seq": 17,
+        "mode": "all",
+        "band": 41,
+        "elapsed_ms": 90104,
+        "chronos": {
+          "pts": 70,
+          "n": 0,
+          "mean_ppb": 0,
+          "std": 0,
+          "drift": 0,
+          "pss": 0.27,
+          "sss": 0,
+          "sh": 0,
+          "vh": 0,
+          "mt": 0,
+          "bkhz": 1975300,
+          "bpci": -1,
+          "g": 60,
+          "rms": 99.9,
+          "cells": []
+        }
+      },
+      "root_cause": "LNA/mixer compression (rms=99.9 LSBs), 5-zone Nyquist aliasing (+-16, +-32 MHz) plus local 2.4 GHz Wi-Fi fold-over, and PSRAM FFT cache thrashing."
+    },
+    {
+      "seq": 18,
+      "config": "Linear manual gain=48 (rms=14.1), ESP_SDR_RX_LPF_AUTO (+-9 MHz), 2x8 KiB internal-SRAM FFT scratch",
+      "elapsed_ms": 90012,
+      "pts": 262,
+      "gain": 48,
+      "iq_rms_lsb": 14.1,
+      "best_pss": 0.99,
+      "best_sss": 0.86,
+      "cells_decoded": 2,
+      "result": {
+        "ok": true,
+        "v": "4.0.0",
+        "seq": 18,
+        "mode": "all",
+        "band": 41,
+        "elapsed_ms": 90012,
+        "chronos": {
+          "pts": 262,
+          "n": 2,
+          "mean_ppb": -6574,
+          "std": 48.8,
+          "drift": 2.37,
+          "pss": 0.99,
+          "sss": 0.86,
+          "sh": 3,
+          "vh": 2,
+          "mt": 8,
+          "bkhz": 1937500,
+          "bpci": 415,
+          "g": 48,
+          "rms": 14.1,
+          "cells": [
+            [
+              2605000,
+              415,
+              1,
+              0,
+              0,
+              -1,
+              9.9,
+              -6608
+            ],
+            [
+              1937500,
+              415,
+              0,
+              75,
+              2,
+              346,
+              19.5,
+              -6539
+            ]
+          ]
+        }
+      },
+      "root_cause": "Linear analog headroom + anti-aliasing LPF + zero-wait-state internal-SRAM FFT raised PSS from 0.27 to 0.99 (SSS 0.86), throughput 3.74x (70 -> 262 pts), and decoded 2 cross-band cells."
+    }
+  ],
+  "decoded_cells": [
+    {
+      "seq": 18,
+      "freq_khz": 2605000,
+      "freq_mhz": 2605.0,
+      "band": "B38/B41 BRS",
+      "duplex": "TDD",
+      "pci": 415,
+      "verification": "SSS+40M anti-alias verified (no MIB)",
+      "nprb": null,
+      "ports": null,
+      "sfn": null,
+      "snr_db": 9.9,
+      "xtal_ppb": -6608
+    },
+    {
+      "seq": 18,
+      "freq_khz": 1937500,
+      "freq_mhz": 1937.5,
+      "band": "B2 PCS Block A",
+      "duplex": "FDD",
+      "pci": 415,
+      "verification": "CRC16 MIB-verified",
+      "nprb": 75,
+      "bw_mhz": 15.0,
+      "ports": 2,
+      "sfn": 346,
+      "snr_db": 19.5,
+      "xtal_ppb": -6539
+    }
+  ],
+  "ensemble_metrology": {
+    "reference_seq": 18,
+    "cell_count": 2,
+    "mean_ppb": -6574,
+    "std_ppb": 48.8,
+    "span_ppb": 69,
+    "carrier_separation_mhz": 667.5,
+    "in_run_drift_ppb_per_s": 2.37,
+    "multi_epoch_xtal_ppb": [
+      {
+        "seq": 18,
+        "label": "B2 FDD 1937.5 MHz (MIB)",
+        "khz": 1937500,
+        "pci": 415,
+        "ppb": -6539
+      },
+      {
+        "seq": 18,
+        "label": "B38/41 TDD 2605.0 MHz (SSS+40M)",
+        "khz": 2605000,
+        "pci": 415,
+        "ppb": -6608
+      },
+      {
+        "seq": 19,
+        "label": "B2 FDD 1937.5 MHz (NoRadar lock)",
+        "khz": 1937500,
+        "pci": 415,
+        "ppb": -6670
+      }
+    ],
+    "subsequent_lock_notes": [
+      {
+        "seq": 20,
+        "mode": "noradar_b41",
+        "elapsed_ms": 60230,
+        "locked": false,
+        "note": "Marginal 9.9 dB indoor TDD cell did not re-lock within 60 s at 40 MS/s."
+      },
+      {
+        "seq": 21,
+        "mode": "noradar_b2",
+        "elapsed_ms": 60046,
+        "locked": false,
+        "note": "60 s window expired at 60,046 ms (seq=19 took 54,583 ms)."
+      },
+      {
+        "seq": 22,
+        "mode": "noradar_b2",
+        "elapsed_ms": 95069,
+        "locked": false,
+        "note": "95 s repeatability window did not re-lock Band 2 indoors."
+      },
+      {
+        "seq": 23,
+        "mode": "nr_scan_all",
+        "elapsed_ms": 120102,
+        "xtal_ppb": 0,
+        "locked": false,
+        "note": "Quick LTE anchor lock returned 0 cells; NR scan ran unlocked across n66/n41/n2/n7."
+      }
+    ]
+  }
+}

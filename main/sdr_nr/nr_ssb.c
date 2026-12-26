@@ -261,6 +261,92 @@ int nr_ssb_pss_search(const uint32_t *words, int n, float at_off_hz, int u_ssb,
 	return 0;
 }
 
+int nr_ssb_pss_search_group(const uint32_t *words, int n, float center_off_hz,
+			    const float *rel_hz, int n_gscn, int u_ssb, int shifts,
+			    const float *ref_fft, float *work_buf, nr_pss_hit_t *outs)
+{
+	if (!words || !rel_hz || !ref_fft || !work_buf || !outs || n_gscn < 1 || n_gscn > 3 ||
+	    (u_ssb != 1 && u_ssb != 2) || n < 2000) {
+		return -1;
+	}
+	for (int g = 0; g < n_gscn; g++) memset(&outs[g], 0, sizeof(outs[g]));
+	const int nfft = 1024;
+	const int pss_len = 177;
+	const int step_lags = nfft - pss_len;
+	const int d = NR_SSB_DEC / u_ssb;
+	const float fs = NR_SSB_RAW_HZ / (float)d;
+	const float hz_bin = fs / (float)nfft;
+	const int step_bins = (u_ssb == 1) ? 3 : 2;
+	if (shifts < 0) shifts = 0;
+	if (shifts > 4) shifts = 4;
+
+	float *xc = work_buf;
+	float *prod = work_buf + 2 * nfft;
+	float *inv_e = work_buf + 4 * nfft;
+
+	for (int from = 0; from + 200 * d < n; from += step_lags * d) {
+		const int m = ssb_mix_decim(words, n, from, d, center_off_hz, prod, nfft);
+		if (m < pss_len) break;
+		if (m < nfft) {
+			memset(prod + 2 * m, 0, (size_t)(2 * (nfft - m)) * sizeof(float));
+		}
+		const int lags = m - pss_len + 1;
+		float total_e = 0.0f;
+		for (int i = 0; i < m; i++) {
+			total_e += prod[2 * i] * prod[2 * i] + prod[2 * i + 1] * prod[2 * i + 1];
+		}
+		const float quiet = 1e-5f * total_e + 1e-6f;
+		float win_e = 0.0f;
+		for (int i = 0; i < pss_len - 1; i++) {
+			win_e += prod[2 * i] * prod[2 * i] + prod[2 * i + 1] * prod[2 * i + 1];
+		}
+		for (int l = 0; l < lags; l++) {
+			const int add_i = l + pss_len - 1;
+			win_e += prod[2 * add_i] * prod[2 * add_i] + prod[2 * add_i + 1] * prod[2 * add_i + 1];
+			inv_e[l] = (win_e > quiet) ? (1.0f / win_e) : 0.0f;
+			win_e -= prod[2 * l] * prod[2 * l] + prod[2 * l + 1] * prod[2 * l + 1];
+		}
+		memcpy(xc, prod, (size_t)(2 * nfft) * sizeof(float));
+		nr_fft_radix2(xc, nfft, -1);
+
+		for (int g = 0; g < n_gscn; g++) {
+			const int c_bin = (int)lrintf(rel_hz[g] / hz_bin);
+			for (int r = 0; r < 3; r++) {
+				const float *p = ref_fft + r * (2 * nfft);
+				for (int s = -shifts; s <= shifts; s++) {
+					const int shift = c_bin + s * step_bins;
+					for (int k = 0; k < nfft; k++) {
+						const float *q = p + 2 * ((k - shift) & (nfft - 1));
+						const float xr = xc[2 * k];
+						const float xi = xc[2 * k + 1];
+						prod[2 * k] = xr * q[0] + xi * q[1];
+						prod[2 * k + 1] = xi * q[0] - xr * q[1];
+					}
+					nr_fft_radix2(prod, nfft, 1);
+					float bm = 0.0f;
+					int bp = 0;
+					for (int l = 0; l < lags; l++) {
+						const float pr = prod[2 * l];
+						const float pi = prod[2 * l + 1];
+						const float v = (pr * pr + pi * pi) * inv_e[l];
+						if (v > bm) {
+							bm = v;
+							bp = l;
+						}
+					}
+					if (bm > outs[g].best[r].metric) {
+						outs[g].best[r].nid2 = r;
+						outs[g].best[r].metric = bm;
+						outs[g].best[r].cfo_hz = (float)shift * hz_bin - rel_hz[g];
+						outs[g].best[r].pos_raw = from + bp * d + (d - 1);
+					}
+				}
+			}
+		}
+	}
+	return 0;
+}
+
 /* Iterative SC polar decoder for PBCH (N=512, K=56, zero recursion, caller scratch). */
 static void pbch_polar_sc_decode(float *llr_root, uint8_t *u_out,
 				 float *llr, uint8_t *psum, uint8_t *is_info)
