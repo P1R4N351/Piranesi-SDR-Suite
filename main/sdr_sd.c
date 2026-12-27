@@ -82,7 +82,7 @@ static void write_pres_section(FILE *fp, const sdr_run_result_t *res)
 void sdr_dump_pres_json(const sdr_run_result_t *res, const char *app_name, FILE *fp)
 {
 	if (!res || !fp) return;
-	fprintf(fp, "{\"v\":\"10.0.0\",\"app\":\"%s\"", app_name ? app_name : "piranesi-sdr");
+	fprintf(fp, "{\"v\":\"11.0.0\",\"app\":\"%s\"", app_name ? app_name : "piranesi-sdr");
 	write_pres_section(fp, res);
 	(void)fputs("}\n", fp);
 	(void)fflush(fp);
@@ -141,7 +141,7 @@ static void write_dect_section(FILE *fp, const sdr_run_result_t *res)
 void sdr_dump_dect_json(const sdr_run_result_t *res, const char *app_name, FILE *fp)
 {
 	if (!res || !fp) return;
-	fprintf(fp, "{\"v\":\"10.0.0\",\"app\":\"%s\"", app_name ? app_name : "piranesi-sdr");
+	fprintf(fp, "{\"v\":\"11.0.0\",\"app\":\"%s\"", app_name ? app_name : "piranesi-sdr");
 	write_dect_section(fp, res);
 	(void)fputs("}\n", fp);
 	(void)fflush(fp);
@@ -192,10 +192,62 @@ static void write_btcl_section(FILE *fp, const sdr_run_result_t *res)
 	(void)fputs("]}", fp);
 }
 
+static void write_gsm_section(FILE *fp, const sdr_run_result_t *res)
+{
+	const nogsm_run_result_t *g = &res->gsm;
+	fprintf(fp, ",\"gsm\":{\"band\":\"%s\",\"g\":%d,\"n_ch\":%u,\"c16\":%u"
+		",\"sc\":%u,\"fc\":%" PRIu32 ",\"sy\":%" PRIu32 ",\"ok\":%" PRIu32
+		",\"ch_db\":[",
+		g->band_dcs ? "DCS1800" : "PCS1900", (int)g->gain, (unsigned)g->n_ch,
+		(unsigned)g->caps_16m, (unsigned)g->sch_caps,
+		g->fcch_hits, g->sch_sync, g->sch_ok);
+	for (uint16_t i = 0u; i < g->n_ch && i < SDR_GSM_MAX_CH; i++) {
+		fprintf(fp, "%s%.1f", i ? "," : "", (double)g->ch_db10[i] * 0.1);
+	}
+	(void)fputs("],\"ch_fcch\":[", fp);
+	for (uint16_t i = 0u; i < g->n_ch && i < SDR_GSM_MAX_CH; i++) {
+		fprintf(fp, "%s%u", i ? "," : "", (unsigned)g->ch_fcch[i]);
+	}
+	(void)fputs("],\"peaks\":[", fp);
+	for (uint8_t i = 0u; i < g->n_peaks; i++) {
+		const nogsm_peak_t *p = &g->peaks[i];
+		fprintf(fp, "%s{\"a\":%u,\"db\":%.1f,\"pr\":%.1f,\"rho\":",
+			i ? "," : "", (unsigned)p->arfcn,
+			(double)p->db10 * 0.1, (double)p->prom10 * 0.1);
+		write_fnum(fp, p->best_rho, 3);
+		(void)fputs(",\"hz\":", fp); write_fnum(fp, p->best_hz, 0);
+		(void)fputc('}', fp);
+	}
+	(void)fputs("],\"cells\":[", fp);
+	for (uint8_t i = 0u; i < g->n_cells; i++) {
+		const nogsm_cell_t *c = &g->cells[i];
+		fprintf(fp, "%s{\"a\":%u,\"fc\":%u,\"sy\":%u,\"ok\":%u,\"ncc\":%u,\"bcc\":%u,"
+			"\"bsic\":%u,\"fn\":%" PRIu32 ",\"cfo\":",
+			i ? "," : "", (unsigned)c->arfcn, (unsigned)c->from_fcch,
+			(unsigned)c->sync_found, (unsigned)c->crc_ok,
+			(unsigned)c->ncc, (unsigned)c->bcc, (unsigned)c->bsic, c->fn);
+		write_fnum(fp, c->cfo_hz, 1);
+		(void)fputs(",\"snr\":", fp); write_fnum(fp, c->snr_db, 2);
+		(void)fputs(",\"rho\":", fp); write_fnum(fp, c->rho, 3);
+		(void)fputs(",\"cir\":", fp); write_farr(fp, c->cir_db, 5, 1);
+		(void)fputc('}', fp);
+	}
+	(void)fputs("]}", fp);
+}
+
+void sdr_dump_gsm_json(const sdr_run_result_t *res, const char *app_name, FILE *fp)
+{
+	if (!res || !fp) return;
+	fprintf(fp, "{\"v\":\"11.0.0\",\"app\":\"%s\"", app_name ? app_name : "piranesi-sdr");
+	write_gsm_section(fp, res);
+	(void)fputs("}\n", fp);
+	(void)fflush(fp);
+}
+
 void sdr_dump_btcl_json(const sdr_run_result_t *res, const char *app_name, FILE *fp)
 {
 	if (!res || !fp) return;
-	fprintf(fp, "{\"v\":\"10.0.0\",\"app\":\"%s\"", app_name ? app_name : "piranesi-sdr");
+	fprintf(fp, "{\"v\":\"11.0.0\",\"app\":\"%s\"", app_name ? app_name : "piranesi-sdr");
 	write_btcl_section(fp, res);
 	(void)fputs("}\n", fp);
 	(void)fflush(fp);
@@ -516,6 +568,7 @@ static void write_other_section(FILE *fp, const sdr_run_result_t *res)
 
 static const char *pick_run_tag(const sdr_run_result_t *res)
 {
+	if (res->gsm_active) return "gsm";
 	if (res->btcl_active) return "btcl";
 	if (res->dect_active) return "dect";
 	if (res->pres_active) return "pres";
@@ -541,12 +594,13 @@ bool sdr_sd_save_run(const sdr_run_result_t *res, const char *app_name,
 	(void)snprintf(dst_path, sizeof(dst_path), "%s/%s", SDR_SD_DATA_DIR, fname);
 	FILE *fp = fopen(tmp_path, "wb");
 	if (!fp) return false;
-	fprintf(fp, "{\"v\":\"10.0.0\",\"app\":\"%s\",\"seq\":%" PRIu32
+	fprintf(fp, "{\"v\":\"11.0.0\",\"app\":\"%s\",\"seq\":%" PRIu32
 		",\"mode\":\"%s\",\"band\":%u,\"ok\":%s,\"elapsed_ms\":%" PRIu32
 		",\"reason\":\"%s\"",
 		app_name ? app_name : "piranesi-sdr", res->seq, sdr_mode_name(res->mode),
 		(unsigned)res->band, res->ok ? "true" : "false", res->elapsed_ms, res->reason);
-	if (res->btcl_active) write_btcl_section(fp, res);
+	if (res->gsm_active) write_gsm_section(fp, res);
+	else if (res->btcl_active) write_btcl_section(fp, res);
 	else if (res->dect_active) write_dect_section(fp, res);
 	else if (res->pres_active) write_pres_section(fp, res);
 	else if (res->ble_active) write_ble_section(fp, res);

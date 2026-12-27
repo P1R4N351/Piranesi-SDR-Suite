@@ -15,6 +15,7 @@
 #include "noble.h"
 #include "nobtclassic.h"
 #include "nodect.h"
+#include "nogsm.h"
 #include "nopresence.h"
 #include "noradar.h"
 
@@ -27,6 +28,49 @@
 #define SDR_DECT_MAX_FRAMES 24U
 #define SDR_BTCL_MAX_PKTS   24U
 #define SDR_BTCL_MAX_HOPS   8U
+#define SDR_GSM_MAX_CH      300U
+#define SDR_GSM_MAX_PEAKS   12U
+#define SDR_GSM_MAX_CELLS   12U
+
+typedef struct {
+	uint16_t arfcn;
+	int16_t db10;
+	int16_t prom10;
+	float best_rho;
+	float best_hz;
+} nogsm_peak_t;
+
+typedef struct {
+	uint16_t arfcn;
+	uint8_t bsic;
+	uint8_t ncc;
+	uint8_t bcc;
+	uint8_t crc_ok;
+	uint8_t sync_found;
+	uint8_t from_fcch;
+	uint32_t fn;
+	float cfo_hz;
+	float snr_db;
+	float rho;
+	float cir_db[5];
+} nogsm_cell_t;
+
+typedef struct {
+	uint8_t band_dcs;
+	int16_t gain;
+	uint16_t n_ch;
+	uint16_t caps_16m;
+	uint16_t sch_caps;
+	uint32_t fcch_hits;
+	uint32_t sch_sync;
+	uint32_t sch_ok;
+	int16_t ch_db10[SDR_GSM_MAX_CH];
+	uint8_t ch_fcch[SDR_GSM_MAX_CH];
+	uint8_t n_peaks;
+	nogsm_peak_t peaks[SDR_GSM_MAX_PEAKS];
+	uint8_t n_cells;
+	nogsm_cell_t cells[SDR_GSM_MAX_CELLS];
+} nogsm_run_result_t;
 
 typedef struct {
 	int16_t gain;
@@ -232,6 +276,9 @@ typedef struct {
 	/* NoBTClassic simultaneous 69-ch 80 MS/s / 35-ch 40 MS/s BR/EDR FHSS */
 	uint8_t btcl_active;
 	nobtcl_run_result_t btcl;
+	/* NoGSM simultaneous 75-ARFCN 16 MS/s PCS-1900 / DCS-1800 FCCH + SCH */
+	uint8_t gsm_active;
+	nogsm_run_result_t gsm;
 	/* microSD lossless persistence metadata */
 	uint8_t sd_saved;
 	uint32_t sd_bytes;
@@ -248,6 +295,7 @@ void sdr_run_noble(uint16_t band, int64_t deadline_us, sdr_run_result_t *res);
 void sdr_run_nopresence(uint16_t band_or_ch, int64_t deadline_us, sdr_run_result_t *res);
 void sdr_run_nodect(uint16_t band, int64_t deadline_us, sdr_run_result_t *res);
 void sdr_run_nobtcl(uint16_t band, int64_t deadline_us, sdr_run_result_t *res);
+void sdr_run_nogsm(uint16_t band, int64_t deadline_us, sdr_run_result_t *res);
 void sdr_run_noaperture(uint16_t band, int64_t deadline_us, sdr_run_result_t *res);
 void sdr_run_lora24(uint8_t mode, int64_t deadline_us, sdr_run_result_t *res);
 void sdr_run_lora24_dwell(uint32_t mhz, int32_t if_khz, int bw_khz, int sf, int secs,

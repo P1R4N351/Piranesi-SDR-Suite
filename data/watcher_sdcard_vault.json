@@ -152,6 +152,16 @@
         "sha256": "e0034297f4be664c11dd7aa9a3447f032c570264e042b04568a77e9655ff748e",
         "elapsed_ms": 42235,
         "contents": "NoDECT v1.1.0 guard-gap LO + IQ DC removal A/B (17x 16 MS/s caps, Ch 2 -26.91 dB unblinded, 0->364 bursts, 0->2 syncs, Ch 0 Qt cn=48 pscn=39 mask=336 4/4 R-CRC-16, zero raw RFPI); strict RFC-8259 JSON."
+      },
+      {
+        "seq": 41,
+        "app": "piranesi-sdr",
+        "file": "seq_00041_gsm.json",
+        "bytes": 4823,
+        "ratio_vs_nvs_1024b": 4.71,
+        "sha256": "3959ca29adfd8b7011d742d6afaa2440bbe7e5ef0bb622f8a947f3857f95072c",
+        "elapsed_ms": 50754,
+        "contents": "Live NoGSM v11.0.0-pre PCS-1900 299-ARFCN capture (LPF_AUTO, g=52, c16=193, sc=29, fc=477, sy=18, ok=0, full ch_db + ch_fcch + 12 peaks + 12 cells; exposed mean_pw*0.25 bias and 1975.0 MHz Nyquist alias cliff); strict RFC-8259 JSON."
       }
     ],
     "manifest_ndjson": {
@@ -197,5 +207,20 @@
     "elapsed_s": 42.7,
     "transport_pacing": "1,024 B / 80 ms, 500 ms settle, awaited wait_closed()",
     "note": "Attempt 1 aborted at 152,886/539,718 B (BrokenPipeError) leaving inactive_version=10.0.0 with last_stage_ok=false; retry completed cleanly (539,718/539,718 B, last_stage_ok=true, exact sha256)."
+  },
+  "v11_ota_stage": {
+    "target_slot": "ota_1",
+    "endpoint": "/watcher/ota/sdr.bin",
+    "initial_staged_version": "11.0.0-pre",
+    "initial_bin_bytes": 555328,
+    "initial_bin_sha256": "2378f86a",
+    "initial_paced_wire_bytes": "555638/555638",
+    "initial_elapsed_s": 43.9,
+    "initial_last_stage_ok": true,
+    "seq41_cb_tripped": false,
+    "tightened_version": "11.0.0",
+    "tightened_bin_bytes": 555920,
+    "tightened_bin_sha256": "fabbeecac493ae33e1bbca72dfacf9eb540f4ec3b1ff01e4bb294686dd9cd104",
+    "restage_note": "Re-staging tightened v11.0.0 (555,920 B, fabbeecac...) hit stage_task_create_failed while Watcher VPN state remained connecting (holding internal DRAM below the 8 KiB stage-worker threshold); tightened v11.0.0 live A/B verification completed on M5StickS3 (PCS-1900 + DCS-1800 negative control)."
   }
 }

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate publication-grade 300-DPI showcase figures for Piranesi-SDR-Suite v10.0.0.
+"""Generate publication-grade 300-DPI showcase figures for Piranesi-SDR-Suite v11.0.0.
 
 Reads only sanitized JSON files in data/ so every number matches the published dataset.
 """
@@ -152,8 +152,8 @@ def plot_fig1_spectrum(spec: dict) -> None:
             bbox=dict(boxstyle="round,pad=0.14", facecolor=BG, edgecolor=AMBER, alpha=0.90))
 
     fig.suptitle(
-        "810 MHz Live RF Spectrum, Rooftop LTE Clusters & NoBLE/NoBTClassic 2.4 GHz Span (v10.0.0)",
-        x=0.065, y=0.955, ha="left", fontsize=13.4, fontweight="bold", color=FG,
+        "810 MHz Live RF Spectrum, Rooftop LTE Clusters & NoGSM/NoBLE/NoBTClassic Spans (v11.0.0)",
+        x=0.065, y=0.955, ha="left", fontsize=13.2, fontweight="bold", color=FG,
     )
     fig.text(
         0.065, 0.892,
@@ -674,7 +674,7 @@ def plot_fig5_noble(noble: dict) -> None:
 
 
 def plot_fig6_footprint_ablations(camp: dict) -> None:
-    objs = camp["object_sizes_watcher_v10"]["objects"]
+    objs = camp["object_sizes_watcher_v11"]["objects"]
 
     def sum_prefix(prefix: str) -> int:
         return sum(v["text"] + v["data"] for k, v in objs.items() if k.startswith(prefix))
@@ -683,6 +683,7 @@ def plot_fig6_footprint_ablations(camp: dict) -> None:
         ("5G NR SSB/MIB+SIB1\n(Polar + LDPC + UPER)", sum_prefix("sdr_nr/"), TEAL),
         ("Runner + CLI + SD Vault\n(app_main + runner + sdr_sd)", sum_prefix("app_main") + sum_prefix("sdr_runner") + sum_prefix("sdr_sd"), CYAN),
         ("NoRadar v1.2.1 + NoAperture\n(LTE + 40M PBR + 80M CLEAN)", sum_prefix("noradar/"), PINK),
+        ("NoGSM v1.0\n(75-ARFCN 16M FCCH+SCH)", sum_prefix("nogsm/"), "#f778ba"),
         ("NoDroneID\n(OFDM + Turbo BCJR)", sum_prefix("droneid/"), GREEN),
         ("NoPresence v1.0\n(Wi-Fi OFDM Micro-Doppler)", sum_prefix("nopresence/"), "#e3b341"),
         ("NoLoRa-2.4\n(CSS + Ham/CRC)", sum_prefix("lora24/"), AMBER),
@@ -696,10 +697,10 @@ def plot_fig6_footprint_ablations(camp: dict) -> None:
     ]
     groups.sort(key=lambda g: g[1])
 
-    fig, axes = plt.subplots(1, 3, figsize=(16.0, 6.2), gridspec_kw={"width_ratios": [1.58, 1.25, 0.92]})
-    fig.subplots_adjust(left=0.155, right=0.98, top=0.77, bottom=0.175, wspace=0.30)
+    fig, axes = plt.subplots(1, 3, figsize=(16.0, 6.45), gridspec_kw={"width_ratios": [1.58, 1.25, 0.92]})
+    fig.subplots_adjust(left=0.16, right=0.98, top=0.77, bottom=0.17, wspace=0.30)
 
-    # Panel A: 12 PHY stacks + runner + SD vault code size
+    # Panel A: 13 PHY stacks + runner + SD vault code size
     ax = axes[0]
     names = [g[0] for g in groups]
     kbs = [g[1] / 1024.0 for g in groups]
@@ -707,10 +708,10 @@ def plot_fig6_footprint_ablations(camp: dict) -> None:
     y = np.arange(len(names))
     bars = ax.barh(y, kbs, height=0.68, color=cols, edgecolor=BG, linewidth=0.9)
     ax.set_yticks(y)
-    ax.set_yticklabels(names, fontsize=6.15)
+    ax.set_yticklabels(names, fontsize=5.85)
     ax.set_xlabel(".text + .rodata (KiB)")
-    dsp_total = camp["object_sizes_watcher_v10"]["twelve_phy_stacks_total_text_rodata_bytes"]
-    ax.set_title(f"A. Twelve Receive-Only PHY Stacks\n({dsp_total/1024:.1f} KiB DSP · 131 B .bss)", fontsize=9.8, fontweight="bold", pad=10)
+    dsp_total = camp["object_sizes_watcher_v11"]["thirteen_phy_stacks_total_text_rodata_bytes"]
+    ax.set_title(f"A. Thirteen Receive-Only PHY Stacks\n({dsp_total/1024:.1f} KiB DSP · 131 B .bss)", fontsize=9.8, fontweight="bold", pad=10)
     ax.set_xlim(0, max(kbs) * 1.38)
     ax.grid(True, axis="x", alpha=0.6)
     for bar, val in zip(bars, kbs):
@@ -788,13 +789,13 @@ def plot_fig6_footprint_ablations(camp: dict) -> None:
                 ha="center", va="bottom", fontsize=6.5, fontweight="bold", color=FG)
 
     fig.suptitle(
-        "Piranesi-SDR-Suite v10.0.0: Twelve PHY Stacks + SD Vault in 526.8 KiB & Empirical Ablations",
+        "Piranesi-SDR-Suite v11.0.0: Thirteen PHY Stacks + SD Vault in 542.9 KiB & Empirical Ablations",
         x=0.05, y=0.955, ha="left", fontsize=13.2, fontweight="bold", color=FG,
     )
     fig.text(
         0.05, 0.885,
-        "41/41 Watcher dual-OTA auto-returns (0 CB trips v6-v10) · 530/530 live 80 MS/s spans (305 Watcher + 225 StickS3 = 100%) · "
-        "NoBTClassic v1.0 + NoDECT v1.1 (16 live US6 R-CRC-16)",
+        "42/42 Watcher dual-OTA auto-returns (0 CB trips v6-v11) · 530/530 live 80 MS/s spans (100%) · "
+        "NoGSM v1.0 (40x FCCH gate ablation, lpf=42 seam fix)",
         fontsize=8.0, color=MUTED,
     )
 
@@ -1340,6 +1341,174 @@ def plot_fig10_nobtclassic(bt: dict) -> None:
     print("Wrote", out)
 
 
+def plot_fig11_nogsm(gsm: dict) -> None:
+    caps = gsm["live_captures"]
+    w41 = caps[0]
+    s_pcs = caps[1]
+    s_dcs = caps[2]
+
+    f_pcs = 1930.2 + 0.2 * np.arange(w41["n_ch"], dtype=float)
+    f_dcs = 1842.4 + 0.2 * np.arange(s_dcs["n_ch"], dtype=float)
+    w_db = np.array(w41["ch_db"], dtype=float)
+    sp_db = np.array(s_pcs["ch_db"], dtype=float)
+    sd_db = np.array(s_dcs["ch_db"], dtype=float)
+
+    fig, (ax1, ax2, ax3) = plt.subplots(
+        1, 3, figsize=(16.6, 5.85), gridspec_kw={"width_ratios": [1.55, 1.15, 0.98]}
+    )
+    fig.subplots_adjust(left=0.048, right=0.982, top=0.765, bottom=0.17, wspace=0.25)
+
+    # Panel A: 299-ARFCN 200 kHz PCS-1900 Live Spectrum & lpf=42 Nyquist-Alias Ablation
+    ax1.axvspan(1930.8, 1944.0, color=GREEN, alpha=0.12, lw=0)
+    ax1.axvspan(1956.0, 1962.0, color=AMBER, alpha=0.12, lw=0)
+    ax1.axvspan(1970.4, 1979.6, color=PURPLE, alpha=0.13, lw=0)
+    ax1.text(1937.4, -67.8, "15 MHz LTE B2\n(PCI=415)", ha="center", va="bottom",
+             fontsize=6.1, color=GREEN, fontweight="bold")
+    ax1.text(1959.0, -67.8, "5 MHz\ncarrier", ha="center", va="bottom",
+             fontsize=5.9, color=AMBER, fontweight="bold")
+    ax1.text(1975.0, -67.8, "10 MHz flat-top\n(lpf=42)", ha="center", va="bottom",
+             fontsize=5.9, color=PURPLE, fontweight="bold")
+
+    ax1.fill_between(f_pcs, -68.5, sp_db, color=CYAN, alpha=0.15, lw=0)
+    ax1.plot(f_pcs, w_db, color=CORAL, linestyle="--", linewidth=1.1, alpha=0.88,
+             label="Watcher seq=41 v11.0-pre (LPF_AUTO, g=52)")
+    ax1.plot(f_pcs, sp_db, color=CYAN, linewidth=1.4,
+             label="M5StickS3 v11.0 (lpf=42, g=48)")
+
+    # Mark 82x24.000 MHz = 1968.0 MHz (ARFCN 701)
+    ax1.axvline(1968.0, color=ORANGE, linestyle=":", linewidth=1.0, alpha=0.85)
+    ax1.annotate(
+        "ARFCN 701 · 1968.0 MHz\n82x24 MHz clk (rho=0.000)",
+        xy=(1968.0, -50.8), xytext=(1959.0, -43.5),
+        fontsize=5.65, fontweight="bold", color=ORANGE, ha="center",
+        arrowprops=dict(arrowstyle="->", color=ORANGE, lw=0.85),
+        bbox=dict(boxstyle="round,pad=0.16", facecolor=BG, edgecolor=ORANGE, alpha=0.92),
+    )
+
+    # Mark 1975.0 MHz Nyquist alias cliff fixed by lpf=42
+    ax1.axvline(1975.0, color=CORAL, linestyle="-.", linewidth=0.9, alpha=0.75)
+    ax1.annotate(
+        "1975.0 MHz seam:\nLPF_AUTO -5.8 dB cliff\n-> lpf=42 -0.3 dB flat",
+        xy=(1975.1, -54.3), xytext=(1981.8, -42.2),
+        fontsize=5.75, fontweight="bold", color=CORAL, ha="center",
+        arrowprops=dict(arrowstyle="->", color=CORAL, lw=0.85),
+        bbox=dict(boxstyle="round,pad=0.16", facecolor=BG, edgecolor=CORAL, alpha=0.92),
+    )
+
+    # Mark the 5 remaining M5StickS3 FCCH trigger ARFCNs (ok=0)
+    trig_arfcns = [716, 734, 745, 752, 809]
+    trig_freqs = [1930.2 + 0.2 * (a - 512) for a in trig_arfcns]
+    trig_dbs = [sp_db[a - 512] for a in trig_arfcns]
+    ax1.scatter(trig_freqs, trig_dbs, s=34, marker="^", color=PINK, edgecolor=BG,
+                linewidth=0.6, zorder=6, label="S3 FCCH triggers (5 ARFCN, ok=0)")
+    ax1.annotate(
+        "3.6 MHz lattice\n716/734/752 (ok=0)",
+        xy=(1974.6, -54.5), xytext=(1977.8, -62.5),
+        fontsize=5.5, color=PINK, fontweight="bold", ha="center",
+        arrowprops=dict(arrowstyle="->", color=PINK, lw=0.8),
+        bbox=dict(boxstyle="round,pad=0.14", facecolor=BG, edgecolor=PINK, alpha=0.90),
+    )
+
+    ax1.set_xlim(1929.5, 1990.5)
+    ax1.set_ylim(-68.5, -36.5)
+    ax1.set_xlabel("PCS-1900 Frequency (MHz)  -  299 ARFCNs @ 200.0 kHz")
+    ax1.set_ylabel("Channel Power (dBFS, relative)")
+    ax1.set_title("A. 299-ARFCN PCS-1900 Spectrum & lpf=42 Alias Fix\n(Watcher LPF_AUTO vs M5StickS3 Tightened v11.0)", fontsize=9.4, fontweight="bold", pad=10)
+    ax1.grid(True, alpha=0.55)
+    ax1.legend(loc="upper left", frameon=True, facecolor=BG, edgecolor="#30363d", fontsize=5.8)
+
+    # Panel B: M5StickS3 188-ARFCN DCS-1800 NA Control + 40x FCCH Suppression Inset
+    ax2.fill_between(f_dcs, -68.5, sd_db, color=TEAL, alpha=0.16, lw=0)
+    ax2.plot(f_dcs, sd_db, color=TEAL, linewidth=1.35, label="M5StickS3 DCS-1800 (g=52, fc=0, sy=0)")
+    ax2.axhline(s_dcs["ch_db_median"], color=MUTED, linestyle="--", linewidth=0.95,
+                label=f"Median floor: {s_dcs['ch_db_median']:.1f} dBFS")
+    ax2.annotate(
+        "ARFCN 846 · 1872.0 MHz\n78x24 MHz (-52.5 dBFS,\n+10.7 dB, fc=0, rho=0)",
+        xy=(1872.0, -52.5), xytext=(1870.8, -44.2),
+        fontsize=5.6, fontweight="bold", color=ORANGE, ha="center",
+        arrowprops=dict(arrowstyle="->", color=ORANGE, lw=0.85),
+        bbox=dict(boxstyle="round,pad=0.16", facecolor=BG, edgecolor=ORANGE, alpha=0.92),
+    )
+
+    ax2.set_xlim(1841.8, 1880.4)
+    ax2.set_ylim(-68.5, -39.5)
+    ax2.set_xlabel("DCS-1800 Frequency (MHz)  -  188 ARFCNs (NA Control)")
+    ax2.set_ylabel("Channel Power (dBFS, relative)")
+    ax2.set_title("B. DCS-1800 NA Control & 40x FCCH Suppression\n(fc=0, sy=0, ok=0 · Zero False Triggers)", fontsize=9.4, fontweight="bold", pad=10)
+    ax2.grid(True, alpha=0.55)
+    ax2.legend(loc="lower left", frameon=True, facecolor=BG, edgecolor="#30363d", fontsize=5.8)
+
+    # Inset: FCCH count (477 -> 12 -> 0) and SCH false-sync % (62.1% -> 5.9% -> 0%)
+    ins = ax2.inset_axes([0.04, 0.56, 0.39, 0.36])
+    ins.set_facecolor(BG)
+    ix = np.arange(3)
+    fc_vals = [477, 12, 0]
+    fc_cols = [CORAL, CYAN, TEAL]
+    ibars = ins.bar(ix, fc_vals, width=0.58, color=fc_cols, edgecolor=BG, linewidth=0.6)
+    for b, val, sy_txt in zip(ibars, fc_vals, ["62.1%", "5.9%", "0.0%"]):
+        ins.text(b.get_x() + b.get_width() / 2, val + 18, f"{val}\n({sy_txt})",
+                 ha="center", va="bottom", fontsize=5.0, fontweight="bold", color=FG)
+    ins.set_xticks(ix)
+    ins.set_xticklabels(["W41\npre", "S3\nPCS", "S3\nDCS"], fontsize=5.3)
+    ins.set_ylim(0, 620)
+    ins.set_title("FCCH hits (SCH %)", fontsize=5.5, color=MUTED, pad=2, fontweight="bold")
+    ins.tick_params(axis="y", labelsize=4.8)
+    ins.grid(True, axis="y", alpha=0.45)
+
+    # Panel C: Summary Table
+    ax3.axis("off")
+    ax3.set_title("C. Dual-Board Ablation & DSP Summary\n(16 MS/s M=80 WOLA · 200.000 kHz Grid)", fontsize=9.3, fontweight="bold", pad=10)
+    rows = [
+        ("Watcher seq=41 (pre)", "c16=193 sc=29 fc=477 sy=18"),
+        ("  SD record / return", "4,823 B · auto-return 42/42"),
+        ("M5StickS3 PCS v11.0", "c16=142 sc=68 fc=12 sy=4"),
+        ("  Remaining triggers", "5 ARFCNs (716/734/752 lattice)"),
+        ("M5StickS3 DCS control", "c16=86 sc=43 fc=0 sy=0 ok=0"),
+        ("  Clock spur rejected", "1872 MHz (+10.7 dB, rho=0)"),
+        ("FCCH gate ablation", "477 -> 12 (40x) -> 0 (DCS)"),
+        ("SCH lag-1 threshold", "62.1% -> 5.9% (10.5x) -> 0%"),
+        ("lpf=42 seam cliff fix", "-5.8 dB -> -0.3 dB @ 1975 MHz"),
+        ("DSP footprint (v1.0)", "11,733 B .text+.rodata · 0 B .bss"),
+        ("Host suite (-Werror)", "5/5 PASS · 7/7 faults (CW rej)"),
+        ("Honest live null", "0/140 SCH-verified GSM ok=0"),
+    ]
+    for r_idx, (k, v) in enumerate(rows):
+        yr = 0.92 - r_idx * 0.075
+        if r_idx % 2 == 0:
+            ax3.add_patch(mpatches.Rectangle((0.0, yr - 0.027), 1.0, 0.068, transform=ax3.transAxes,
+                                             facecolor="#11161d", edgecolor="none"))
+        if r_idx <= 1:
+            c_val = CORAL
+        elif r_idx <= 3:
+            c_val = CYAN
+        elif r_idx <= 5:
+            c_val = TEAL
+        elif r_idx <= 8:
+            c_val = GREEN
+        elif r_idx == 11:
+            c_val = AMBER
+        else:
+            c_val = PURPLE
+        ax3.text(0.015, yr, k, transform=ax3.transAxes, fontsize=5.8, color=MUTED, va="center", fontweight="bold")
+        ax3.text(0.44, yr, v, transform=ax3.transAxes, fontsize=5.6, color=c_val, va="center", fontweight="bold")
+
+    fig.suptitle(
+        "NoGSM v1.0: Simultaneous 75-ARFCN 16 MS/s GSM PCS-1900 & DCS-1800 Receiver (v11.0.0)",
+        x=0.048, y=0.955, ha="left", fontsize=13.0, fontweight="bold", color=FG,
+    )
+    fig.text(
+        0.048, 0.885,
+        "Bare ESP32-S3 (zero external SDR) · Exact 16 MS/s / 80 = 200.000 kHz grid · "
+        "Dual-board LPF_AUTO vs lpf=42 ablation · 40x FCCH suppression · Honest null: 0/140 live SCH indoors",
+        fontsize=8.0, color=MUTED,
+    )
+
+    out = FIGS / "fig11_nogsm_wideband_pcs_dcs.png"
+    fig.savefig(out)
+    plt.close(fig)
+    print("Wrote", out)
+
+
 def main() -> None:
     apply_theme()
     spec = json.loads((DATA / "watcher_810mhz_spectrum.json").read_text())
@@ -1352,6 +1521,7 @@ def main() -> None:
     np_doc = json.loads((DATA / "nopresence_wifi_live.json").read_text())
     nd_doc = json.loads((DATA / "nodect_live.json").read_text())
     bt_doc = json.loads((DATA / "nobtclassic_live.json").read_text())
+    gsm_doc = json.loads((DATA / "nogsm_live.json").read_text())
     camp = json.loads((DATA / "watcher_campaign_log.json").read_text())
     plot_fig1_spectrum(spec)
     plot_fig2_multipath_mimo(noradar)
@@ -1363,6 +1533,7 @@ def main() -> None:
     plot_fig8_nopresence(np_doc)
     plot_fig9_nodect(nd_doc)
     plot_fig10_nobtclassic(bt_doc)
+    plot_fig11_nogsm(gsm_doc)
 
 
 if __name__ == "__main__":

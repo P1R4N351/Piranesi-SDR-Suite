@@ -2733,13 +2733,306 @@ void sdr_run_nobtcl(uint16_t band, int64_t deadline_us, sdr_run_result_t *res)
 	       (unsigned)b->n_hops, b->odd_bursts, b->even_bursts);
 }
 
+/* ---- NoGSM: Simultaneous 75-ARFCN 16 MS/s PCS-1900 / DCS-1800 FCCH+SCH ---- */
+
+typedef struct {
+	uint16_t arfcn;
+	float cfo_hz;
+	float rho;
+	float snr_db;
+	uint64_t t_fcch_cyc;
+} gsm_fcch_cand_t;
+
+static uint16_t gsm_arfcn_base(uint8_t band_dcs)
+{
+	return band_dcs ? 698u : 512u;
+}
+
+static void gsm_record_fcch(nogsm_run_result_t *g, uint16_t arfcn, uint8_t sync_ok,
+			    uint8_t crc_ok, uint8_t from_fcch, float cfo_hz,
+			    float rho, float snr_db, const nogsm_sch_out_t *sch)
+{
+	for (uint8_t i = 0u; i < g->n_cells; i++) {
+		nogsm_cell_t *c = &g->cells[i];
+		if (c->arfcn == arfcn) {
+			if (crc_ok && !c->crc_ok) {
+				c->crc_ok = 1u; c->sync_found = 1u;
+				c->ncc = sch->ncc; c->bcc = sch->bcc; c->bsic = sch->bsic;
+				c->fn = sch->fn; c->cfo_hz = sch->cfo_hz;
+				c->snr_db = sch->snr_db; c->rho = sch->rho_sch;
+				memcpy(c->cir_db, sch->cir_db, sizeof(c->cir_db));
+			} else if (sync_ok && !c->crc_ok && rho > c->rho) {
+				c->sync_found = 1u; c->rho = rho;
+				c->cfo_hz = cfo_hz; c->snr_db = snr_db;
+			}
+			return;
+		}
+	}
+	if (g->n_cells >= SDR_GSM_MAX_CELLS) return;
+	nogsm_cell_t *c = &g->cells[g->n_cells++];
+	memset(c, 0, sizeof(*c));
+	c->arfcn = arfcn; c->from_fcch = from_fcch;
+	c->sync_found = sync_ok; c->crc_ok = crc_ok;
+	c->cfo_hz = cfo_hz; c->rho = rho; c->snr_db = snr_db;
+	if (crc_ok && sch) {
+		c->ncc = sch->ncc; c->bcc = sch->bcc; c->bsic = sch->bsic;
+		c->fn = sch->fn; c->cfo_hz = sch->cfo_hz;
+		c->snr_db = sch->snr_db; c->rho = sch->rho_sch;
+		memcpy(c->cir_db, sch->cir_db, sizeof(c->cir_db));
+	}
+}
+
+static void gsm_rank_peaks(nogsm_run_result_t *g, const float best_rho[SDR_GSM_MAX_CH],
+			   const float best_hz[SDR_GSM_MAX_CH])
+{
+	const uint16_t base = gsm_arfcn_base(g->band_dcs);
+	int16_t prom[SDR_GSM_MAX_CH] = { 0 };
+	uint8_t used[SDR_GSM_MAX_CH] = { 0 };
+	for (uint16_t i = 0u; i < g->n_ch; i++) {
+		int16_t nbr[12];
+		int nn = 0;
+		for (int d = -6; d <= 6; d++) {
+			if (d >= -1 && d <= 1) continue;
+			const int j = (int)i + d;
+			if (j >= 0 && j < (int)g->n_ch && nn < 12) nbr[nn++] = g->ch_db10[j];
+		}
+		for (int a = 0; a < nn - 1; a++) {
+			for (int b = a + 1; b < nn; b++) {
+				if (nbr[b] < nbr[a]) { int16_t t = nbr[a]; nbr[a] = nbr[b]; nbr[b] = t; }
+			}
+		}
+		const int16_t med = (nn > 0) ? nbr[nn / 2] : g->ch_db10[i];
+		prom[i] = (int16_t)(g->ch_db10[i] - med);
+	}
+	g->n_peaks = 0u;
+	for (uint8_t k = 0u; k < SDR_GSM_MAX_PEAKS; k++) {
+		int best_i = -1;
+		int16_t best_sc = -30000;
+		for (uint16_t i = 0u; i < g->n_ch; i++) {
+			if (used[i] || g->ch_db10[i] <= -900) continue;
+			if (prom[i] > best_sc) { best_sc = prom[i]; best_i = (int)i; }
+		}
+		if (best_i < 0) break;
+		for (int d = -2; d <= 2; d++) {
+			const int j = best_i + d;
+			if (j >= 0 && j < (int)g->n_ch) used[j] = 1u;
+		}
+		nogsm_peak_t *pk = &g->peaks[g->n_peaks++];
+		pk->arfcn = (uint16_t)(base + (uint16_t)best_i);
+		pk->db10 = g->ch_db10[best_i];
+		pk->prom10 = prom[best_i];
+		pk->best_rho = best_rho[best_i];
+		pk->best_hz = best_hz[best_i];
+	}
+}
+
+static void gsm_probe_target(nogsm_ws_t *ws, uint32_t *buf, uint8_t band_dcs,
+			     uint16_t arfcn, float cfo_hint, uint64_t fcch_cyc,
+			     int32_t xtal_ppb, int64_t deadline_us, nogsm_run_result_t *g)
+{
+	const uint32_t f_khz = nogsm_arfcn_khz(band_dcs, arfcn);
+	if (f_khz == 0u) return;
+	const uint32_t lo_khz = f_khz + 400u; /* off-DC by -400 kHz */
+	const int trc = esp_sdr_set_freq_khz(lo_khz);
+	if (trc != 0 && trc != -ERANGE) return;
+	const float lo_off = -(float)esp_sdr_get_lo_residual_hz();
+	const float mix_base = ((float)f_khz - (float)lo_khz) * 1000.0f + lo_off;
+	const uint64_t p52 = nogsm_52frame_cycles(xtal_ppb);
+	const uint32_t tries = (fcch_cyc > 0ULL) ? 6u : 12u;
+	for (uint32_t k = 0u; k < tries && !time_expired(deadline_us); k++) {
+		struct esp_sdr_rx_span sp = { 0 };
+		uint64_t t_at = 0ULL;
+		if (fcch_cyc > 0ULL) {
+			uint64_t t_exp = fcch_cyc + (uint64_t)(k + 1u) * p52;
+			const uint64_t now_c = sdr_cycles64();
+			while (t_exp < now_c + 600000ULL) t_exp += p52;
+			t_at = t_exp - 345600ULL; /* center inside 2.880 ms span */
+			const int64_t wait_ms = (int64_t)((t_at > now_c + 720000ULL) ?
+							  ((t_at - now_c - 600000ULL) / 240000ULL) : 0ULL);
+			if (wait_ms > 0) vTaskDelay(pdMS_TO_TICKS((uint32_t)wait_ms));
+		} else {
+			vTaskDelay(pdMS_TO_TICKS(5));
+			t_at = 0ULL;
+		}
+		if (esp_sdr_rx_capture_span_at(ESP_SDR_RATE_16MSPS, ESP_SDR_RX_SPAN_MAX,
+					       t_at, 3500u, NULL, NULL, &sp) != 0 || sp.count < 8192u) {
+			continue;
+		}
+		const uint32_t n = (sp.count < ESP_SDR_RX_SPAN_MAX) ? sp.count : ESP_SDR_RX_SPAN_MAX;
+		esp_sdr_rx_span_copy(&sp, 0u, n, buf);
+		g->sch_caps++;
+		float f_cfo = 0.0f, f_rho = 0.0f, f_snr = -99.0f;
+		if (fcch_cyc == 0ULL && nogsm_detect_fcch_4x(ws, buf, (int)n, mix_base,
+							     &f_cfo, &f_rho, &f_snr, NULL)) {
+			g->fcch_hits++;
+			cfo_hint = f_cfo;
+			gsm_record_fcch(g, arfcn, 0u, 0u, 1u, f_cfo, f_rho, f_snr, NULL);
+		}
+		nogsm_sch_out_t sch;
+		if (nogsm_decode_sch_16m(ws, buf, (int)n, mix_base + cfo_hint, &sch)) {
+			g->sch_sync++; g->sch_ok++;
+			gsm_record_fcch(g, arfcn, 1u, 1u, (fcch_cyc > 0ULL) ? 1u : 0u,
+					sch.cfo_hz + cfo_hint, sch.rho_sch, sch.snr_db, &sch);
+			printf("[NOGSM] SCH OK ARFCN=%u BSIC=%u/%u FN=%" PRIu32 " cfo=%+.0fHz snr=%.1fdB\n",
+			       (unsigned)arfcn, (unsigned)sch.ncc, (unsigned)sch.bcc, sch.fn,
+			       (double)(sch.cfo_hz + cfo_hint), (double)sch.snr_db);
+			break;
+		} else if (sch.sync_found) {
+			g->sch_sync++;
+			gsm_record_fcch(g, arfcn, 1u, 0u, (fcch_cyc > 0ULL) ? 1u : 0u,
+					sch.cfo_hz + cfo_hint, sch.rho_sch, sch.snr_db, &sch);
+		}
+		vTaskDelay(1);
+	}
+}
+
+void sdr_run_nogsm(uint16_t band, int64_t deadline_us, sdr_run_result_t *res)
+{
+	if (!sdr_radio_ensure_init()) {
+		strncpy(res->reason, "gsm_init_fail", sizeof(res->reason) - 1);
+		return;
+	}
+	nogsm_ws_t *ws = (nogsm_ws_t *)alloc_prefer_psram(sizeof(*ws));
+	nogsm_scan_out_t *so = (nogsm_scan_out_t *)alloc_prefer_psram(sizeof(*so));
+	uint32_t *buf = (uint32_t *)alloc_prefer_psram(
+		(size_t)(ESP_SDR_RX_SPAN_MAX + 2048U) * sizeof(uint32_t));
+	float *db_acc = (float *)alloc_prefer_psram(SDR_GSM_MAX_CH * sizeof(float));
+	float *best_rho = (float *)alloc_prefer_psram(SDR_GSM_MAX_CH * sizeof(float));
+	float *best_hz = (float *)alloc_prefer_psram(SDR_GSM_MAX_CH * sizeof(float));
+	uint16_t *db_cnt = (uint16_t *)alloc_prefer_psram(SDR_GSM_MAX_CH * sizeof(uint16_t));
+	if (!ws || !so || !buf || !db_acc || !best_rho || !best_hz || !db_cnt) {
+		free(db_cnt); free(best_hz); free(best_rho); free(db_acc);
+		free(buf); free(so); free(ws);
+		strncpy(res->reason, "gsm_oom", sizeof(res->reason) - 1);
+		return;
+	}
+	memset(db_acc, 0, SDR_GSM_MAX_CH * sizeof(float));
+	memset(best_rho, 0, SDR_GSM_MAX_CH * sizeof(float));
+	memset(best_hz, 0, SDR_GSM_MAX_CH * sizeof(float));
+	memset(db_cnt, 0, SDR_GSM_MAX_CH * sizeof(uint16_t));
+	nogsm_init(ws);
+	nogsm_run_result_t *g = &res->gsm;
+	memset(g, 0, sizeof(*g));
+	res->gsm_active = 1u;
+	g->band_dcs = (band == 18u) ? 1u : 0u;
+	g->n_ch = g->band_dcs ? (uint16_t)NOGSM_DCS_NCH : (uint16_t)NOGSM_PCS_NCH;
+	const uint16_t base_a = gsm_arfcn_base(g->band_dcs);
+	const uint8_t n_wins = g->band_dcs ? (uint8_t)NOGSM_DCS_WINS : (uint8_t)NOGSM_PCS_WINS;
+	int gain = lock_optimal_rx_gain(g->band_dcs ? 1864u : 1967u, 42, NULL);
+	if (gain < 44) gain = 44;
+	if (gain > 62) gain = 62;
+	(void)esp_sdr_rx_set_gain(gain);
+	(void)esp_sdr_rx_set_lpf(42);
+	g->gain = (int16_t)gain;
+
+	gsm_fcch_cand_t cands[4];
+	uint8_t n_cands = 0u;
+	const int64_t now = esp_timer_get_time();
+	const int64_t pA_end = (deadline_us > now) ? (now + ((deadline_us - now) * 60LL) / 100LL) : 0LL;
+	uint64_t t_base = sdr_cycles64() + 720000ULL;
+	for (uint32_t k = 0u; k < 240u && !time_expired(pA_end); k++) {
+		const uint8_t win = (uint8_t)(k % n_wins);
+		const uint32_t lo_khz = nogsm_win_lo_khz(g->band_dcs, win);
+		const int trc = esp_sdr_set_freq_khz(lo_khz);
+		if (trc != 0 && trc != -ERANGE) continue;
+		uint64_t t_at = t_base + (uint64_t)k * 600000ULL;
+		const uint64_t nc = sdr_cycles64();
+		if (t_at < nc + 480000ULL) t_at = nc + 480000ULL;
+		struct esp_sdr_rx_span sp = { 0 };
+		if (esp_sdr_rx_capture_span_at(ESP_SDR_RATE_16MSPS, ESP_SDR_RX_SPAN_MAX,
+					       t_at, 3000u, NULL, NULL, &sp) != 0 || sp.count < 8192u) {
+			continue;
+		}
+		const uint32_t n = (sp.count < ESP_SDR_RX_SPAN_MAX) ? sp.count : ESP_SDR_RX_SPAN_MAX;
+		esp_sdr_rx_span_copy(&sp, 0u, n, buf);
+		g->caps_16m++;
+		nogsm_scan_75ch_16m(ws, buf, (int)n, g->band_dcs, win, so);
+		for (uint8_t c = 0u; c < (uint8_t)NOGSM_WIN_CH; c++) {
+			const uint16_t a = nogsm_win_arfcn(g->band_dcs, win, c);
+			if (a < base_a) continue;
+			const uint16_t idx = (uint16_t)(a - base_a);
+			if (idx >= g->n_ch) continue;
+			if (isfinite(so->ch_dbfs[c])) { db_acc[idx] += so->ch_dbfs[c]; db_cnt[idx]++; }
+			if (so->ch_best_rho[c] > best_rho[idx]) {
+				best_rho[idx] = so->ch_best_rho[c];
+				best_hz[idx] = so->ch_best_hz[c];
+			}
+		}
+		for (uint32_t h = 0u; h < so->n_hits; h++) {
+			const nogsm_fcch_hit_t *ht = &so->hits[h];
+			const uint16_t idx = (uint16_t)(ht->arfcn - base_a);
+			if (idx < g->n_ch && g->ch_fcch[idx] < 255u) g->ch_fcch[idx]++;
+			g->fcch_hits++;
+			gsm_record_fcch(g, ht->arfcn, 0u, 0u, 1u, ht->cfo_hz, ht->fcch_rho, ht->snr_db, NULL);
+			bool have = false;
+			for (uint8_t q = 0u; q < n_cands; q++) {
+				if (cands[q].arfcn == ht->arfcn) { have = true; break; }
+			}
+			if (!have) {
+				if (n_cands < 4u) {
+					cands[n_cands].arfcn = ht->arfcn;
+					cands[n_cands].cfo_hz = ht->cfo_hz;
+					cands[n_cands].rho = ht->fcch_rho;
+					cands[n_cands].snr_db = ht->snr_db;
+					cands[n_cands].t_fcch_cyc = sp.t0 + (uint64_t)ht->t_fcch_samp_16m * 15ULL;
+					n_cands++;
+				} else {
+					uint8_t low = 0u;
+					for (uint8_t q = 1u; q < 4u; q++) {
+						if (cands[q].rho < cands[low].rho) low = q;
+					}
+					if (ht->fcch_rho > cands[low].rho) {
+						cands[low].arfcn = ht->arfcn;
+						cands[low].cfo_hz = ht->cfo_hz;
+						cands[low].rho = ht->fcch_rho;
+						cands[low].snr_db = ht->snr_db;
+						cands[low].t_fcch_cyc = sp.t0 + (uint64_t)ht->t_fcch_samp_16m * 15ULL;
+					}
+				}
+			}
+		}
+		vTaskDelay(1);
+	}
+	for (uint16_t i = 0u; i < g->n_ch; i++) {
+		const float db = (db_cnt[i] > 0u) ? (db_acc[i] / (float)db_cnt[i]) : -96.0f;
+		g->ch_db10[i] = (int16_t)lrintf(db * 10.0f);
+	}
+	gsm_rank_peaks(g, best_rho, best_hz);
+	/* Phase B1: 52-frame locked SCH probes on FCCH hits */
+	for (uint8_t q = 0u; q < n_cands && !time_expired(deadline_us); q++) {
+		gsm_probe_target(ws, buf, g->band_dcs, cands[q].arfcn, cands[q].cfo_hz,
+				 cands[q].t_fcch_cyc, res->xtal_ppb, deadline_us, g);
+	}
+	/* Phase B2: staggered targeted FCCH+SCH probes on top-4 narrowband peaks */
+	for (uint8_t p = 0u; p < g->n_peaks && p < 4u && !time_expired(deadline_us); p++) {
+		bool probed = false;
+		for (uint8_t q = 0u; q < n_cands; q++) {
+			if (cands[q].arfcn == g->peaks[p].arfcn) { probed = true; break; }
+		}
+		if (!probed) {
+			gsm_probe_target(ws, buf, g->band_dcs, g->peaks[p].arfcn, 0.0f,
+					 0ULL, res->xtal_ppb, deadline_us, g);
+		}
+	}
+	(void)esp_sdr_rx_set_gain(ESP_SDR_RX_GAIN_AUTO);
+	(void)esp_sdr_rx_set_lpf(ESP_SDR_RX_LPF_AUTO);
+	free(db_cnt); free(best_hz); free(best_rho); free(db_acc);
+	free(buf); free(so); free(ws);
+	res->ok = (g->caps_16m > 0u) || res->ok;
+	printf("[NOGSM] Done: band=%s g=%d c16=%u sc=%u fcch=%" PRIu32 " sync=%" PRIu32
+	       " sch_ok=%" PRIu32 " cells=%u\n",
+	       g->band_dcs ? "DCS1800" : "PCS1900", (int)g->gain,
+	       (unsigned)g->caps_16m, (unsigned)g->sch_caps,
+	       g->fcch_hits, g->sch_sync, g->sch_ok, (unsigned)g->n_cells);
+}
+
 /* ---- Compact NVS JSON Formatters (< 1024 B) ---- */
 
 static void format_spectrum_json(const sdr_run_result_t *res, char *buf, int buf_len)
 {
 	int off = snprintf(
 		buf, (size_t)buf_len,
-		"{\"ok\":%s,\"v\":\"10.0.0\",\"seq\":%" PRIu32 ",\"mode\":\"%s\",\"band\":%u"
+		"{\"ok\":%s,\"v\":\"11.0.0\",\"seq\":%" PRIu32 ",\"mode\":\"%s\",\"band\":%u"
 		",\"elapsed_ms\":%" PRIu32 ",\"spec\":{\"f0\":%u,\"step\":%u,\"n\":%u"
 		",\"gain\":%d,\"locked\":%u,\"min\":%.1f,\"max\":%.1f,\"peaks\":[",
 		res->ok ? "true" : "false", res->seq, sdr_mode_name(res->mode),
@@ -2763,7 +3056,7 @@ static void format_chronos_json(const sdr_run_result_t *res, char *buf, int buf_
 {
 	int off = snprintf(
 		buf, (size_t)buf_len,
-		"{\"ok\":%s,\"v\":\"10.0.0\",\"seq\":%" PRIu32 ",\"mode\":\"%s\",\"band\":%u"
+		"{\"ok\":%s,\"v\":\"11.0.0\",\"seq\":%" PRIu32 ",\"mode\":\"%s\",\"band\":%u"
 		",\"elapsed_ms\":%" PRIu32 ",\"chronos\":{\"pts\":%u,\"n\":%u"
 		",\"mean_ppb\":%" PRId32 ",\"std\":%.1f,\"drift\":%.2f"
 		",\"pss\":%.2f,\"sss\":%.2f,\"sh\":%u,\"vh\":%u,\"mt\":%u"
@@ -2793,7 +3086,7 @@ static void format_radar_json(const sdr_run_result_t *res, char *buf, int buf_le
 	const noradar_result_t *r = &res->radar;
 	int off = snprintf(
 		buf, (size_t)buf_len,
-		"{\"ok\":%s,\"v\":\"10.0.0\",\"seq\":%" PRIu32 ",\"mode\":\"%s\",\"band\":%u"
+		"{\"ok\":%s,\"v\":\"11.0.0\",\"seq\":%" PRIu32 ",\"mode\":\"%s\",\"band\":%u"
 		",\"elapsed_ms\":%" PRIu32 ",\"radar\":{\"khz\":%ld,\"pci\":%d,\"tdd\":%u"
 		",\"prb\":%u,\"p\":%u,\"ppb\":%ld,\"g\":%d,\"M\":%u,\"prf\":%.0f"
 		",\"snr\":%.1f,\"coh\":%.1f,\"sup\":%.1f,\"tau\":%.0f"
@@ -2828,7 +3121,7 @@ static void format_zigbee_json(const sdr_run_result_t *res, char *buf, int buf_l
 {
 	int off = snprintf(
 		buf, (size_t)buf_len,
-		"{\"ok\":%s,\"v\":\"10.0.0\",\"seq\":%" PRIu32 ",\"mode\":\"%s\",\"band\":%u"
+		"{\"ok\":%s,\"v\":\"11.0.0\",\"seq\":%" PRIu32 ",\"mode\":\"%s\",\"band\":%u"
 		",\"elapsed_ms\":%" PRIu32 ",\"zigbee\":{\"c40\":%u,\"c16\":%u"
 		",\"sfd\":%" PRIu32 ",\"crc\":%" PRIu32 ",\"g\":%d,\"ch_db\":[",
 		res->ok ? "true" : "false", res->seq, sdr_mode_name(res->mode),
@@ -2864,7 +3157,7 @@ static void format_ble_json(const sdr_run_result_t *res, char *buf, int buf_len)
 {
 	int off = snprintf(
 		buf, (size_t)buf_len,
-		"{\"ok\":%s,\"v\":\"10.0.0\",\"seq\":%" PRIu32 ",\"mode\":\"%s\",\"band\":%u"
+		"{\"ok\":%s,\"v\":\"11.0.0\",\"seq\":%" PRIu32 ",\"mode\":\"%s\",\"band\":%u"
 		",\"elapsed_ms\":%" PRIu32 ",\"ble\":{\"c80\":%u,\"sp\":%u,\"c40\":%u"
 		",\"m1\":%" PRIu32 ",\"m2\":%" PRIu32 ",\"dh\":%" PRIu32
 		",\"adv\":%" PRIu32 ",\"aux\":%" PRIu32 ",\"g\":%d,\"db\":[",
@@ -2906,7 +3199,7 @@ static void format_aperture_json(const sdr_run_result_t *res, char *buf, int buf
 	const noradar_ap_result_t *a = &res->ap;
 	int off = snprintf(
 		buf, (size_t)buf_len,
-		"{\"ok\":%s,\"v\":\"10.0.0\",\"seq\":%" PRIu32 ",\"mode\":\"%s\",\"band\":%u"
+		"{\"ok\":%s,\"v\":\"11.0.0\",\"seq\":%" PRIu32 ",\"mode\":\"%s\",\"band\":%u"
 		",\"elapsed_ms\":%" PRIu32 ",\"ap\":{\"f1\":%ld,\"f2\":%ld,\"p1\":%d,\"p2\":%d"
 		",\"ppb\":%ld,\"g\":%d,\"sp\":\"%u/%u\",\"M\":%u,\"dual\":%u,\"xv\":%u"
 		",\"s1\":%.1f,\"s2\":%.1f,\"c1\":%.1f,\"c2\":%.1f,\"xc\":%.1f"
@@ -2981,7 +3274,7 @@ static void format_presence_json(const sdr_run_result_t *res, char *buf, int buf
 	const nopres_result_t *p = &res->pres;
 	(void)snprintf(
 		buf, (size_t)buf_len,
-		"{\"ok\":%s,\"v\":\"10.0.0\",\"seq\":%" PRIu32 ",\"mode\":\"%s\",\"band\":%u"
+		"{\"ok\":%s,\"v\":\"11.0.0\",\"seq\":%" PRIu32 ",\"mode\":\"%s\",\"band\":%u"
 		",\"elapsed_ms\":%" PRIu32 ",\"pres\":{\"st\":\"%s\",\"ch\":%u,\"g\":%d"
 		",\"t80\":\"%u/%u\",\"th\":[%u,%u,%u],\"td\":[%.1f,%.1f,%.1f]"
 		",\"c40\":%" PRIu32 ",\"fr\":%" PRIu32 ",\"lk\":%u,\"df\":%u"
@@ -3015,7 +3308,7 @@ static void format_dect_json(const sdr_run_result_t *res, char *buf, int buf_len
 	const int nch = d->band_eu ? (int)NODECT_NUM_CH_EU : (int)NODECT_NUM_CH_US;
 	int off = snprintf(
 		buf, (size_t)buf_len,
-		"{\"ok\":%s,\"v\":\"10.0.0\",\"seq\":%" PRIu32 ",\"mode\":\"%s\",\"band\":%u"
+		"{\"ok\":%s,\"v\":\"11.0.0\",\"seq\":%" PRIu32 ",\"mode\":\"%s\",\"band\":%u"
 		",\"elapsed_ms\":%" PRIu32 ",\"dect\":{\"b\":\"%s\",\"g\":%d,\"c16\":%u"
 		",\"c40\":%u,\"lkc\":%u,\"sy\":%" PRIu32 ",\"cr\":%" PRIu32
 		",\"rfp\":%" PRIu32 ",\"pp\":%" PRIu32 ",\"j\":%.1f,\"db\":[",
@@ -3047,7 +3340,7 @@ static void format_btcl_json(const sdr_run_result_t *res, char *buf, int buf_len
 	const nobtcl_run_result_t *b = &res->btcl;
 	int off = snprintf(
 		buf, (size_t)buf_len,
-		"{\"ok\":%s,\"v\":\"10.0.0\",\"seq\":%" PRIu32 ",\"mode\":\"%s\",\"band\":%u"
+		"{\"ok\":%s,\"v\":\"11.0.0\",\"seq\":%" PRIu32 ",\"mode\":\"%s\",\"band\":%u"
 		",\"elapsed_ms\":%" PRIu32 ",\"btcl\":{\"g\":%d,\"c80\":%u,\"sp\":%u,\"c40\":%u"
 		",\"ac\":%" PRIu32 ",\"giac\":%" PRIu32 ",\"liac\":%" PRIu32
 		",\"br\":%" PRIu32 ",\"edr\":%" PRIu32 ",\"id\":%" PRIu32
@@ -3067,9 +3360,45 @@ static void format_btcl_json(const sdr_run_result_t *res, char *buf, int buf_len
 	if (off < buf_len - 8) (void)snprintf(buf + off, (size_t)(buf_len - off), "]}}");
 }
 
+static void format_gsm_json(const sdr_run_result_t *res, char *buf, int buf_len)
+{
+	const nogsm_run_result_t *g = &res->gsm;
+	int off = snprintf(
+		buf, (size_t)buf_len,
+		"{\"ok\":%s,\"v\":\"11.0.0\",\"seq\":%" PRIu32 ",\"mode\":\"%s\",\"band\":%u"
+		",\"elapsed_ms\":%" PRIu32 ",\"gsm\":{\"b\":\"%s\",\"g\":%d,\"c16\":%u,\"sc\":%u"
+		",\"fc\":%" PRIu32 ",\"sy\":%" PRIu32 ",\"ok\":%" PRIu32 ",\"pk\":[",
+		res->ok ? "true" : "false", res->seq, sdr_mode_name(res->mode),
+		(unsigned)res->band, res->elapsed_ms,
+		g->band_dcs ? "DCS" : "PCS", (int)g->gain,
+		(unsigned)g->caps_16m, (unsigned)g->sch_caps,
+		g->fcch_hits, g->sch_sync, g->sch_ok);
+	for (uint8_t i = 0u; i < g->n_peaks && i < 5u && off < buf_len - 180; i++) {
+		const nogsm_peak_t *p = &g->peaks[i];
+		off += snprintf(buf + off, (size_t)(buf_len - off), "%s[%u,%.1f,%.1f]",
+				i ? "," : "", (unsigned)p->arfcn,
+				(double)p->db10 * 0.1, (double)p->prom10 * 0.1);
+	}
+	if (off < buf_len - 140) off += snprintf(buf + off, (size_t)(buf_len - off), "],\"cl\":[");
+	for (uint8_t i = 0u; i < g->n_cells && i < 4u && off < buf_len - 48; i++) {
+		const nogsm_cell_t *c = &g->cells[i];
+		off += snprintf(buf + off, (size_t)(buf_len - off),
+				"%s[%u,%u,%" PRIu32 ",%.0f,%.1f]",
+				i ? "," : "", (unsigned)c->arfcn, (unsigned)c->bsic,
+				c->fn, (double)(isfinite(c->cfo_hz) ? c->cfo_hz : 0.0f),
+				(double)sdr_clamp_finite_db(c->snr_db));
+	}
+	if (off < buf_len - 8) (void)snprintf(buf + off, (size_t)(buf_len - off), "]}}");
+}
+
 void sdr_format_result_json(const sdr_run_result_t *res, char *buf, int buf_len)
 {
 	if (buf_len <= 0) return;
+	if (res->gsm_active) {
+		format_gsm_json(res, buf, buf_len);
+		append_sd_json_suffix(res, buf, buf_len);
+		return;
+	}
 	if (res->btcl_active) {
 		format_btcl_json(res, buf, buf_len);
 		append_sd_json_suffix(res, buf, buf_len);
@@ -3117,7 +3446,7 @@ void sdr_format_result_json(const sdr_run_result_t *res, char *buf, int buf_len)
 	}
 	int off = snprintf(
 		buf, (size_t)buf_len,
-		"{\"ok\":%s,\"v\":\"10.0.0\",\"seq\":%" PRIu32 ",\"mode\":\"%s\",\"band\":%u"
+		"{\"ok\":%s,\"v\":\"11.0.0\",\"seq\":%" PRIu32 ",\"mode\":\"%s\",\"band\":%u"
 		",\"elapsed_ms\":%" PRIu32 ",\"xtal_ppb\":%" PRId32
 		",\"l24_caps\":%" PRIu32 ",\"l24_pkts\":%" PRIu32
 		",\"nr_pts\":%" PRIu32 ",\"nr_cells\":%" PRIu32 ",\"nr_mib\":%u,\"nr_sib1\":%u"
