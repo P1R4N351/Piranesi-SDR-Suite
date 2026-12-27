@@ -674,7 +674,7 @@ def plot_fig5_noble(noble: dict) -> None:
 
 
 def plot_fig6_footprint_ablations(camp: dict) -> None:
-    objs = camp["object_sizes_watcher_v11"]["objects"]
+    objs = camp["object_sizes_watcher_v12"]["objects"]
 
     def sum_prefix(prefix: str) -> int:
         return sum(v["text"] + v["data"] for k, v in objs.items() if k.startswith(prefix))
@@ -683,6 +683,7 @@ def plot_fig6_footprint_ablations(camp: dict) -> None:
         ("5G NR SSB/MIB+SIB1\n(Polar + LDPC + UPER)", sum_prefix("sdr_nr/"), TEAL),
         ("Runner + CLI + SD Vault\n(app_main + runner + sdr_sd)", sum_prefix("app_main") + sum_prefix("sdr_runner") + sum_prefix("sdr_sd"), CYAN),
         ("NoRadar v1.2.1 + NoAperture\n(LTE + 40M PBR + 80M CLEAN)", sum_prefix("noradar/"), PINK),
+        ("NoNBIoT v1.0\n(60-ch 16M NPSS+NSSS+MIB)", sum_prefix("nonbiot/"), "#a5f3fc"),
         ("NoGSM v1.0\n(75-ARFCN 16M FCCH+SCH)", sum_prefix("nogsm/"), "#f778ba"),
         ("NoDroneID\n(OFDM + Turbo BCJR)", sum_prefix("droneid/"), GREEN),
         ("NoPresence v1.0\n(Wi-Fi OFDM Micro-Doppler)", sum_prefix("nopresence/"), "#e3b341"),
@@ -697,10 +698,10 @@ def plot_fig6_footprint_ablations(camp: dict) -> None:
     ]
     groups.sort(key=lambda g: g[1])
 
-    fig, axes = plt.subplots(1, 3, figsize=(16.0, 6.45), gridspec_kw={"width_ratios": [1.58, 1.25, 0.92]})
+    fig, axes = plt.subplots(1, 3, figsize=(16.0, 6.65), gridspec_kw={"width_ratios": [1.58, 1.25, 0.92]})
     fig.subplots_adjust(left=0.16, right=0.98, top=0.77, bottom=0.17, wspace=0.30)
 
-    # Panel A: 13 PHY stacks + runner + SD vault code size
+    # Panel A: 14 PHY stacks + runner + SD vault code size
     ax = axes[0]
     names = [g[0] for g in groups]
     kbs = [g[1] / 1024.0 for g in groups]
@@ -708,10 +709,10 @@ def plot_fig6_footprint_ablations(camp: dict) -> None:
     y = np.arange(len(names))
     bars = ax.barh(y, kbs, height=0.68, color=cols, edgecolor=BG, linewidth=0.9)
     ax.set_yticks(y)
-    ax.set_yticklabels(names, fontsize=5.85)
+    ax.set_yticklabels(names, fontsize=5.65)
     ax.set_xlabel(".text + .rodata (KiB)")
-    dsp_total = camp["object_sizes_watcher_v11"]["thirteen_phy_stacks_total_text_rodata_bytes"]
-    ax.set_title(f"A. Thirteen Receive-Only PHY Stacks\n({dsp_total/1024:.1f} KiB DSP · 131 B .bss)", fontsize=9.8, fontweight="bold", pad=10)
+    dsp_total = camp["object_sizes_watcher_v12"]["fourteen_phy_stacks_total_text_rodata_bytes"]
+    ax.set_title(f"A. Fourteen Receive-Only PHY Stacks\n({dsp_total/1024:.1f} KiB DSP · 131 B .bss)", fontsize=9.8, fontweight="bold", pad=10)
     ax.set_xlim(0, max(kbs) * 1.38)
     ax.grid(True, axis="x", alpha=0.6)
     for bar, val in zip(bars, kbs):
@@ -789,13 +790,13 @@ def plot_fig6_footprint_ablations(camp: dict) -> None:
                 ha="center", va="bottom", fontsize=6.5, fontweight="bold", color=FG)
 
     fig.suptitle(
-        "Piranesi-SDR-Suite v11.0.0: Thirteen PHY Stacks + SD Vault in 542.9 KiB & Empirical Ablations",
+        "Piranesi-SDR-Suite v12.0.0: Fourteen PHY Stacks + SD Vault in 561.7 KiB & Empirical Ablations",
         x=0.05, y=0.955, ha="left", fontsize=13.2, fontweight="bold", color=FG,
     )
     fig.text(
         0.05, 0.885,
         "42/42 Watcher dual-OTA auto-returns (0 CB trips v6-v11) · 530/530 live 80 MS/s spans (100%) · "
-        "NoGSM v1.0 (40x FCCH gate ablation, lpf=42 seam fix)",
+        "NoNBIoT v1.0 (15.5 KiB, 0 B .bss, 100% 6-phase coverage, 0 false triggers)",
         fontsize=8.0, color=MUTED,
     )
 
@@ -1509,6 +1510,175 @@ def plot_fig11_nogsm(gsm: dict) -> None:
     print("Wrote", out)
 
 
+def plot_fig12_nonbiot(nb_doc: dict) -> None:
+    caps = {(c["build_tag"], c["band"]): c for c in nb_doc["live_captures_m5sticks3"]}
+    b2_f = caps[("v12.0.0-final", 2)]
+    b66_f = caps[("v12.0.0-final", 66)]
+    b66_p = caps[("v12.0.0-pre", 66)]
+    b3_f = caps[("v12.0.0-final", 3)]
+
+    def expand_axis(entry: dict) -> tuple[np.ndarray, np.ndarray]:
+        xs, ys = [], []
+        ch = entry["ch_db"]
+        for wi, fc in enumerate(entry["wins_khz"]):
+            for ci in range(60):
+                xs.append((fc + (ci - 30) * 240) / 1e3)
+                ys.append(ch[wi * 60 + ci])
+        order = np.argsort(xs)
+        return np.array(xs)[order], np.array(ys)[order]
+
+    x_b2, y_b2 = expand_axis(b2_f)
+    x_b66, y_b66 = expand_axis(b66_f)
+    x_b66p, y_b66p = expand_axis(b66_p)
+
+    fig, (ax1, ax2, ax3) = plt.subplots(
+        1, 3, figsize=(16.5, 6.2), gridspec_kw={"width_ratios": [1.32, 1.38, 1.05]}
+    )
+    fig.subplots_adjust(left=0.048, right=0.985, top=0.77, bottom=0.14, wspace=0.22)
+
+    # Panel A: Live B2 PCS-1900 240 kHz WOLA Spectrum + 4 Guard-Band Anchors
+    ax1.axvspan(1930.8, 1944.0, color=GREEN, alpha=0.12, lw=0)
+    ax1.axvspan(1970.4, 1979.6, color=PURPLE, alpha=0.12, lw=0)
+    ax1.text(1937.4, -66.8, "15 MHz LTE B2\n(PCI=415)", ha="center", va="bottom",
+             fontsize=5.8, color=GREEN, fontweight="bold")
+    ax1.text(1975.0, -66.8, "10 MHz\ncarrier", ha="center", va="bottom",
+             fontsize=5.8, color=PURPLE, fontweight="bold")
+
+    ax1.fill_between(x_b2, -67.5, y_b2, color=CYAN, alpha=0.17, lw=0)
+    ax1.plot(x_b2, y_b2, color=CYAN, linewidth=1.35, label="M5StickS3 B2 final (g=52, c16=24/24)")
+    for idx_a, f_khz in enumerate(nb_doc["architecture"]["fallback_guardband_anchors_khz"]["b2"]):
+        ax1.axvline(f_khz / 1e3, color=PINK, linestyle="--", linewidth=0.9, alpha=0.80,
+                    label="Probed GB anchors (nb=24/24, mf=0.09)" if idx_a == 0 else None)
+
+    ax1.annotate(
+        "Peak: 1938.0 MHz\n-39.0 dBFS (g=52)",
+        xy=(1937.98, -39.0), xytext=(1952.5, -39.8),
+        fontsize=5.7, fontweight="bold", color=GREEN, ha="center",
+        arrowprops=dict(arrowstyle="->", color=GREEN, lw=0.85),
+        bbox=dict(boxstyle="round,pad=0.16", facecolor=BG, edgecolor=GREEN, alpha=0.92),
+    )
+    ax1.annotate(
+        "max_rz = 0.302\n(B3 ctrl = 0.300)\n0/1,440 false hits",
+        xy=(1957.5, -59.5), xytext=(1958.5, -49.5),
+        fontsize=5.55, fontweight="bold", color=AMBER, ha="center",
+        bbox=dict(boxstyle="round,pad=0.16", facecolor=BG, edgecolor=AMBER, alpha=0.92),
+    )
+
+    ax1.set_xlim(1929.5, 1992.2)
+    ax1.set_ylim(-67.5, -33.0)
+    ax1.set_xlabel("PCS-1900 Frequency (MHz)  -  240 Bins @ 240.0 kHz")
+    ax1.set_ylabel("Channel Power (dBFS, relative)")
+    ax1.set_title("A. Live B2 PCS-1900 60-ch WOLA Spectrum\n(4 Wins x 6 Ph = 24/24 · 4 GB Anchors = 24/24)", fontsize=9.3, fontweight="bold", pad=10)
+    ax1.grid(True, alpha=0.55)
+    ax1.legend(loc="upper right", frameon=True, facecolor=BG, edgecolor="#30363d", fontsize=5.6)
+
+    # Panel B: Live B66 AWS 240 kHz WOLA Spectrum + Clock Harmonics + max_rz Inset
+    ax2.axvspan(2110.3, 2130.0, color=GREEN, alpha=0.11, lw=0)
+    ax2.axvspan(2130.0, 2135.0, color=AMBER, alpha=0.10, lw=0)
+    ax2.axvspan(2155.3, 2169.0, color=PURPLE, alpha=0.11, lw=0)
+    ax2.plot(x_b66p, y_b66p, color=CORAL, linestyle="--", linewidth=1.0, alpha=0.80,
+             label="B66 pre (g=52, c16=25, nb=20)")
+    ax2.fill_between(x_b66, -68.5, y_b66, color=TEAL, alpha=0.16, lw=0)
+    ax2.plot(x_b66, y_b66, color=TEAL, linewidth=1.35, label="B66 final (g=44, c16=30/30)")
+    for idx_a, f_khz in enumerate(nb_doc["architecture"]["fallback_guardband_anchors_khz"]["b66"]):
+        ax2.axvline(f_khz / 1e3, color=PINK, linestyle=":", linewidth=0.85, alpha=0.80,
+                    label="6 AWS GB anchors (nb=36/36)" if idx_a == 0 else None)
+
+    ax2.annotate(
+        "2120.0 MHz\n53x40 MHz clk\n(-37.8 dBFS pre)",
+        xy=(2119.9, -37.8), xytext=(2125.0, -34.0),
+        fontsize=5.35, fontweight="bold", color=ORANGE, ha="center",
+        arrowprops=dict(arrowstyle="->", color=ORANGE, lw=0.8),
+        bbox=dict(boxstyle="round,pad=0.14", facecolor=BG, edgecolor=ORANGE, alpha=0.92),
+    )
+    ax2.annotate(
+        "2160.0 MHz\n90x24 = 54x40",
+        xy=(2160.1, -44.9), xytext=(2142.0, -41.5),
+        fontsize=5.3, fontweight="bold", color=ORANGE, ha="center",
+        arrowprops=dict(arrowstyle="->", color=ORANGE, lw=0.8),
+        bbox=dict(boxstyle="round,pad=0.14", facecolor=BG, edgecolor=ORANGE, alpha=0.92),
+    )
+
+    # Inset: max_rho_zc across live bands vs TEST 7 (+10 dB adjacent LTE)
+    ins = ax2.inset_axes([0.62, 0.57, 0.35, 0.34])
+    ins.set_facecolor(BG)
+    ix = np.arange(4)
+    rz_vals = [b2_f["max_rho_z"], b66_f["max_rho_z"], b3_f["max_rho_z"], 0.90]
+    rz_cols = [CYAN, TEAL, MUTED, GREEN]
+    ibars = ins.bar(ix, rz_vals, width=0.58, color=rz_cols, edgecolor=BG, linewidth=0.6)
+    ins.axhline(0.50, color=PINK, linestyle="--", linewidth=0.85)
+    for b, val in zip(ibars, rz_vals):
+        ins.text(b.get_x() + b.get_width() / 2, val + 0.03, f"{val:.2f}",
+                 ha="center", va="bottom", fontsize=4.9, fontweight="bold", color=FG)
+    ins.set_xticks(ix)
+    ins.set_xticklabels(["B2", "B66", "B3\nctrl", "T7\nsim"], fontsize=5.1)
+    ins.set_ylim(0, 1.15)
+    ins.set_title("max rho_zc (gate 0.50)", fontsize=5.3, color=MUTED, pad=2, fontweight="bold")
+    ins.tick_params(axis="y", labelsize=4.7)
+    ins.grid(True, axis="y", alpha=0.45)
+
+    ax2.set_xlim(2109.5, 2183.0)
+    ax2.set_ylim(-68.5, -29.5)
+    ax2.set_xlabel("AWS B66 Frequency (MHz)  -  300 Bins @ 240.0 kHz")
+    ax2.set_ylabel("Channel Power (dBFS, relative)")
+    ax2.set_title("B. Live B66 AWS 60-ch WOLA & ZC Gate Contrast\n(5 Wins x 6 Ph = 30/30 · 6 GB Anchors = 36/36)", fontsize=9.3, fontweight="bold", pad=10)
+    ax2.grid(True, alpha=0.55)
+    ax2.legend(loc="lower right", frameon=True, facecolor=BG, edgecolor="#30363d", fontsize=5.4)
+
+    # Panel C: Summary & 3-Run Ablation Table
+    ax3.axis("off")
+    ax3.set_title("C. 3-Run Ablation, Fixes & DSP Summary\n(16 MS/s M=64 WOLA · 240.0 kHz Grid)", fontsize=9.2, fontweight="bold", pad=10)
+    rows = [
+        ("Run 1 (v12.0-pre)", "17t AA, no LPF · c16=20/25/15"),
+        ("Run 2 (v12.0-mid)", "3 ms wait drop · c16=5/10/5"),
+        ("  NB yield (mid->fin)", "25% (15/60) -> 100% (60/60)"),
+        ("Run 3 (B2 final)", "g=52 c16=24/24 nb=24/24 ok=0"),
+        ("Run 3 (B66 final)", "g=44 c16=30/30 nb=36/36 ok=0"),
+        ("Run 3 (B3 NA ctrl)", "g=52 c16=18/18 ra=0.44 rz=0.30"),
+        ("Adjacent-LTE fix", "25t AA + 33t Blackman (-48 dB)"),
+        ("Prefix-sum fix", "min_e guard stops ra=3.02e7"),
+        ("IRQ-safe pre-wait", "nbiot_wait_until_near <=1.5 ms"),
+        ("DSP footprint", "15,857 B .text · 0 B .bss"),
+        ("Host suite (-Werror)", "7/7 PASS · 7/7 faults (0 FP)"),
+        ("TEST 7 (+10 dB LTE)", "rz=0.90 mf=0.97 PCI=291 SFN=612"),
+    ]
+    for r_idx, (k, v) in enumerate(rows):
+        yr = 0.92 - r_idx * 0.075
+        if r_idx % 2 == 0:
+            ax3.add_patch(mpatches.Rectangle((0.0, yr - 0.027), 1.0, 0.068, transform=ax3.transAxes,
+                                             facecolor="#11161d", edgecolor="none"))
+        if r_idx <= 1:
+            c_val = CORAL
+        elif r_idx == 2:
+            c_val = GREEN
+        elif r_idx <= 5:
+            c_val = CYAN
+        elif r_idx <= 8:
+            c_val = TEAL
+        elif r_idx == 11:
+            c_val = GREEN
+        else:
+            c_val = PURPLE
+        ax3.text(0.015, yr, k, transform=ax3.transAxes, fontsize=5.65, color=MUTED, va="center", fontweight="bold")
+        ax3.text(0.415, yr, v, transform=ax3.transAxes, fontsize=5.45, color=c_val, va="center", fontweight="bold")
+
+    fig.suptitle(
+        "NoNBIoT v1.0: Simultaneous 60-Ch 16 MS/s NB-IoT Receiver & Live LTE Guard-Band Survey (v12.0.0)",
+        x=0.048, y=0.955, ha="left", fontsize=12.8, fontweight="bold", color=FG,
+    )
+    fig.text(
+        0.048, 0.885,
+        "Bare ESP32-S3 M5StickS3 (zero external SDR) · 100% 6-phase capture yield (4,320 WB + 60 NB) · "
+        "4 DSP/timing defects fixed · Honest null: max_rz 0.30-0.31 vs 0.30 NA ctrl (0 false positives)",
+        fontsize=7.9, color=MUTED,
+    )
+
+    out = FIGS / "fig12_nonbiot_wideband_lte_guardband.png"
+    fig.savefig(out)
+    plt.close(fig)
+    print("Wrote", out)
+
+
 def main() -> None:
     apply_theme()
     spec = json.loads((DATA / "watcher_810mhz_spectrum.json").read_text())
@@ -1522,6 +1692,7 @@ def main() -> None:
     nd_doc = json.loads((DATA / "nodect_live.json").read_text())
     bt_doc = json.loads((DATA / "nobtclassic_live.json").read_text())
     gsm_doc = json.loads((DATA / "nogsm_live.json").read_text())
+    nb_doc = json.loads((DATA / "nonbiot_live.json").read_text())
     camp = json.loads((DATA / "watcher_campaign_log.json").read_text())
     plot_fig1_spectrum(spec)
     plot_fig2_multipath_mimo(noradar)
@@ -1534,6 +1705,7 @@ def main() -> None:
     plot_fig9_nodect(nd_doc)
     plot_fig10_nobtclassic(bt_doc)
     plot_fig11_nogsm(gsm_doc)
+    plot_fig12_nonbiot(nb_doc)
 
 
 if __name__ == "__main__":

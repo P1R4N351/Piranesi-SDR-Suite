@@ -1,16 +1,34 @@
-# Piranesi-SDR-Suite v11.0.0 — Community Showcase
+# Piranesi-SDR-Suite v12.0.0 — Community Showcase
 
-**Thirteen complete receive-only physical-layer SDR stacks plus a canary-gated microSD App Vault and lossless RF data recorder — adding `NoGSM v1.0.0` (bare ESP32-S3 raw-IQ `16 MS/s` `M=80` WOLA 75-ARFCN simultaneous GSM PCS-1900 & DCS-1800 `FCCH`+`SCH` receiver, `11.5 KiB`, `0 B` `.bss`, `40×` FCCH gate suppression, `lpf=42` Nyquist-alias seam fix), alongside `NoBTClassic v1.0.0`, `NoDECT v1.1.0`, `NoPresence v1.0`, `NoAperture` (`NoRadar v1.2.1`), `NoBLE v1.0`, `No802154 v1.0`, `NoChronos v1.1`, NVS-disciplined 5G NR SSB/MIB+SIB1, and an `810 MHz` live RF spectrum analyzer — running on bare ESP32-S3 silicon with zero external radio hardware, in `542.9 KiB` (`555,920 B`).**
+**Fourteen complete receive-only physical-layer SDR stacks plus a canary-gated microSD App Vault and lossless RF data recorder — adding `NoNBIoT v1.0.0` (bare ESP32-S3 raw-IQ `16 MS/s` `M=64` WOLA 60-channel simultaneous NB-IoT `NPSS`+`NSSS`+`NRS`+`NPBCH`/`MIB-NB` receiver, `15.5 KiB`, `0 B` `.bss`, `7/7` host tests incl. `+10 dB` adjacent LTE 15 kHz away, `100.0%` 6-phase capture yield across `4,320` wideband + `60` narrowband live captures, `0` false positives), alongside `NoGSM v1.0.0`, `NoBTClassic v1.0.0`, `NoDECT v1.1.0`, `NoPresence v1.0`, `NoAperture` (`NoRadar v1.2.1`), `NoBLE v1.0`, `No802154 v1.0`, `NoChronos v1.1`, NVS-disciplined 5G NR SSB/MIB+SIB1, and an `810 MHz` live RF spectrum analyzer — running on bare ESP32-S3 silicon with zero external radio hardware, in `561.7 KiB` (`575,168 B`).**
 
-![NoGSM v1.0 Simultaneous 75-ARFCN 16 MS/s GSM PCS-1900 & DCS-1800 Receiver (v11.0.0)](docs/figures/fig11_nogsm_wideband_pcs_dcs.png)
+![NoNBIoT v1.0 Simultaneous 60-Ch 16 MS/s NB-IoT Receiver & Live LTE Guard-Band Survey (v12.0.0)](docs/figures/fig12_nonbiot_wideband_lte_guardband.png)
 
 ---
 
-## Live Hardware Breakthroughs (`v11.0.0`, Zero External SDR)
+## Live Hardware Breakthroughs (`v12.0.0`, Zero External SDR)
 
 Across both bare ESP32-S3 platforms (Seeed SenseCAP Watcher and M5StickS3, zero external LNA/SDR/dongle): **`530 / 530` cumulative live `80 MS/s` (`320 MB/s`) 3-bank gapless DMA spans succeeded (`100.0%`: `305/305` Watcher + `225/225` M5StickS3)**, and **`42 / 42` Watcher dual-OTA sweeps returned automatically** (**`41` clean completions**, **`1` pre-fix `v5 seq=26` CB catch**, **`0` CB trips on `v6–v11`**).
 
-### 0. `NoGSM v1.0.0` — Live 75-ARFCN `16 MS/s` GSM PCS-1900 & DCS-1800 Receiver & `lpf=42` Alias Fix
+### 0. `NoNBIoT v1.0.0` — Live 60-Ch `16 MS/s` NB-IoT Receiver, 4-Defect Ablation & Guard-Band Survey
+A receive-only 3GPP TS 36.211/36.212/36.331 NB-IoT physical-layer receiver ([`P1R4N351/NoNBIoT v1.0.0`](https://github.com/P1R4N351/NoNBIoT), **`15,857 B` `.text+.rodata`, `0 B` `.bss`, zero `malloc`, `<= 60` lines/fn**) using a `16.000 -> 15.360 MS/s` `M=64` 2×-oversampled 4-tap WOLA polyphase DFT (`60` channels @ `240.0 kHz`, `14.4 MHz` span), 2-stage narrowband decimation (25-tap `360 kHz` Hann AA + 33-tap `105 kHz` Blackman `nb_lpf`, `-47.9 dB @ 240 kHz`), `min_e` float32 prefix-sum cancellation guard, `2,016`-hypothesis NSSS (`ZC N=131`, Hadamard `b_q` masks), and `1P/2P` Rel-13/14 NRS + Alamouti SFBC + `r=1/3 K=7` TBCC Viterbi + `CRC-16`. Only public broadcast PHY timing/mode parameters are extracted (`NCellID`, `SFN`, `hyperSFN-LSB`, `schedulingInfoSIB1`, `systemInfoValueTag`, `ab-Enabled`, `operationModeInfo`); zero `IMSI`/`TMSI`/`MAC`/`MCC`/`MNC`/`TAC`/`CellID`.
+
+- **Four real DSP/timing defects caught and fixed across 3 live `M5StickS3` runs (Bruce backup restored and verified after every run):**
+  1. Adjacent-LTE bleed -> upgraded `17`-tap `450 kHz` AA to `25`-tap `360 kHz` AA + `33`-tap `105 kHz` Blackman `nb_lpf` (`-47.9 dB @ 240 kHz`, `-83.5 dB @ 450 kHz`).
+  2. Float32 prefix-sum catastrophic cancellation -> `nb_lpf` suppressed tail AWGN below float32 ULP of `nb_se[end] = 1.87e7` (`ra = 3.02e7`); fixed with `min_e = 1e-3f * se[end] + 1e-4f` guard in `npss_coarse_1m92` and `ch_npss_autocorr`.
+  3. Non-modulo frame sweep & AWS anchor gap -> 6-phase frame-modulo `1.667 ms` sweep + 6 `B66` fallback anchors (`2110.9–2164.8 MHz`).
+  4. IRQ-masked `3 ms` capture rejection -> `esp_sdr_rx_capture_span_at(..., 3000u)` dropped ~72% wideband / ~75% narrowband captures (`c16=5/24, 10/30, 5/18`; `nb=6/24, 9/36`); interrupt-safe `nbiot_wait_until_near()` restored **100.0%** capture yield (`c16=24/24, 30/30, 18/18`; `nb=24/24, 36/36`).
+- **Final full-coverage live `M5StickS3` results (`v12.0.0-final`):**
+  - **B2 PCS-1900 (`4 wins × 6 ph + 4 anchors × 6 ph`, `g=52`):** `c16=24/24, nb=24/24, max_ra=0.430, max_rz=0.302, nb_ra=0.399, nb_mf=0.091, ch_db=-64.6/-59.3/-39.0, np/ns/ok=0/0/0`.
+  - **B66 AWS (`5 wins × 6 ph + 6 anchors × 6 ph`, `g=44`):** `c16=30/30, nb=36/36, max_ra=0.496, max_rz=0.310, nb_ra=0.361, nb_mf=0.120, ch_db=-66.3/-62.1/-48.1, np/ns/ok=0/0/0`.
+  - **B3 DCS-1800 NA control (`3 wins × 6 ph`, `g=52`):** `c16=18/18, nb=0, max_ra=0.438, max_rz=0.300, ch_db=-66.4/-64.1/-54.7, np/ns/ok=0/0/0`.
+  - **Honest null & clock harmonics:** `max_rz` (`0.302` B2, `0.310` B66, `0.300` B3 ctrl) and `nb_mf` (`0.091 / 0.120`) confirm `0` false positives across **`4,320` wideband channel-captures** and **`60` narrowband anchor captures**, cleanly distinguishing crystal harmonics at `1872.0 MHz` (`78×24`), `2120.0 MHz` (`53×40`), and `2160.0 MHz` (`90×24 = 54×40 MHz`).
+- **Host verification (`-std=c11 -O2 -Wall -Wextra -Werror -Wconversion`):** `7/7` PASS (`P10_FN_LEN_CHECK bad=0`), including **`TEST 7`** (`+10 dB` stronger `5 MHz` LTE `15 kHz` past NB-IoT band edge -> `err=1225 Hz, rz=0.90, mf=0.97, cfo=1157 Hz (+7 Hz), PCI=291, SFN=612, op=guardband OK`) and `7/7` fault injections rejected.
+- **Watcher staging note:** Initial SenseCAP Watcher OTA staging returned `stage_task_create_failed` under constrained internal DRAM, and the Watcher session was offline during the final run; all four `v12.0.0` binaries passed build, `CANARY_OK`, and `NO_TX_OK`.
+
+![NoGSM v1.0 Simultaneous 75-ARFCN 16 MS/s GSM PCS-1900 & DCS-1800 Receiver (v11.0.0)](docs/figures/fig11_nogsm_wideband_pcs_dcs.png)
+
+### 0a-gsm. `NoGSM v1.0.0` — Live 75-ARFCN `16 MS/s` GSM PCS-1900 & DCS-1800 Receiver & `lpf=42` Alias Fix
 A receive-only 3GPP TS 45.002/45.003/45.004/45.005 GSM physical-layer sync receiver ([`P1R4N351/NoGSM v1.0.0`](https://github.com/P1R4N351/NoGSM), **`11,733 B` `.text+.rodata`, `0 B` `.bss`, zero `malloc`, `<= 60` lines/fn**) exploiting the exact `16.000 MS/s / 80 = 200.000 kHz` ARFCN grid with `-100 kHz` pre-shift + `.500 MHz` guard-gap LOs, `esp_sdr_rx_set_lpf(42)` anti-aliasing, FCCH complex-exponential tone detection (capture-wide median `win_floor_pw` SNR `>= 6.0 dB`, `[45, 90] kHz`, `best_rho >= 0.88`, burst contrast `>= 0.30`), CFO-invariant lag-1 differential Laurent SCH sync (`rho_sch >= 0.62`), exact complex `3×3` Cramer LS/MMSE equalizer + 5-tap CIR, `r=1/2 K=5` Viterbi, and `CRC-10`. Only public PHY sync parameters are extracted; voice, SMS, paging, and `IMSI`/`TMSI` are never decoded or stored:
 
 - **SenseCAP Watcher `seq=41` (`v11.0.0-pre`, `50.754 s`, `LPF_AUTO`, `g=52`, `4,823 B` strict RFC-8259 SD record, `sha256=3959ca29...`):**
@@ -198,6 +216,7 @@ Upstream Bruce firmware PR: [`BruceDevices/firmware#3268`](https://github.com/Br
 | S3 | 9.0 | `NoDECT` US6 / EU control | 50 / 25 | `21/11` caps, `sync=0, crc=0` | Honest null indoors (US6 Ch 4 burst elevation `1,997` blks; EU clean `-55.6 dBFS` baseline) |
 | 41 | 11.0-pre | `NoGSM` PCS-1900 (`LPF_AUTO`) | 50.8 | `fc=477, sy=18/29, ok=0` | Pre-tightening baseline exposed `mean_pw*0.25` bias, `1975.0 MHz` Nyquist alias (`-5.8 dB`), `rho_sch=0.45` |
 | S3 | 11.0 | `NoGSM` PCS-1900 / DCS-1800 (`lpf=42`) | 50 / 30 | `fc=12/0, sy=4/0, ok=0` | Honest null indoors (`0/140` total SCH); `40×` FCCH drop, `-0.3 dB` seam fix, DCS clock `1872 MHz` rej |
+| S3 | 12.0 | `NoNBIoT` B2 / B66 / B3 ctrl | 55 / 55 / 30 | `72/72` WB, `60/60` NB, `rz=0.30/0.31/0.30` | Honest null indoors (`0` false positives across `4,320` WB + `60` NB); `100%` 6-phase yield via `nbiot_wait_until_near()` |
 
 ---
 
@@ -207,6 +226,7 @@ Upstream Bruce firmware PR: [`BruceDevices/firmware#3268`](https://github.com/Br
 python3 scripts/plot_showcase.py
 ```
 
+- [`data/nonbiot_live.json`](data/nonbiot_live.json) — `NoNBIoT v1.0.0` DSP footprint (`15,857 B / 0 B .bss`), `7/7` host tests (incl. `TEST 7` `+10 dB` adjacent LTE 15 kHz away), 4-defect ablation, 3-run `M5StickS3` telemetry (`pre`/`mid`/`final`, `100%` yield `72/72` WB + `60/60` NB, honest null `max_rz=0.302/0.310/0.300`, `0` false positives), full `240`/`300`/`180` `ch_db` arrays, and crystal harmonics.
 - [`data/nogsm_live.json`](data/nogsm_live.json) — `NoGSM v1.0.0` DSP footprint (`11,733 B / 0 B .bss`), `5/5` host tests (`7/7` fault injections incl. continuous `+67.708 kHz` CW spur), live Watcher `seq=41` (`v11.0.0-pre`, `LPF_AUTO`, `4,823 B` SD record) vs M5StickS3 tightened `v11.0.0` (`lpf=42`, PCS-1900 `fc=12, sy=4/68, ok=0` + DCS-1800 control `fc=0, sy=0, ok=0`), full `299`/`188` `ch_db` arrays, and `200 kHz` PCS-1900 carrier analysis.
 - [`data/nobtclassic_live.json`](data/nobtclassic_live.json) — `NoBTClassic v1.0.0` DSP footprint (`8,544 B / 0 B .bss`), `6/6` host tests (`FFT err=8.79e-6`), live Watcher `seq=39` (`118/118` `80M`, `ac=73`, `32` ch, `3` piconets) + M5StickS3 (`104/104` `80M`, `ac=12`, `8` ch, `0xfaaf`), AFH Ch 6 avoidance hole (`ch 23..53 = 0 hits`), and `v1.1` refinement notes.
 - [`data/nodect_live.json`](data/nodect_live.json) — `NoDECT v1.1.0` DSP footprint (`5,040 B / 0 B .bss`), `6/6` host verification (`64/64` flips, Test 6 DC `+120/-80 LSB`), live Watcher `seq=37` (Cell 1, `2/8`), `seq=38` (Cell 2, `10/14`), and `seq=40` (`v1.1.0`, `4/10`, Ch 2 `-26.91 dB`, `0->364` bursts, `0->2` syncs) + M5StickS3 `v1.0/v1.1` (`-20.87 dB`).
@@ -218,8 +238,8 @@ python3 scripts/plot_showcase.py
 - [`data/watcher_rooftop_census_chronos.json`](data/watcher_rooftop_census_chronos.json) — `seq=15..18` RF linearity ablation, `seq=24` vs `seq=27` 5-MHz ablation, and 11-point `NoChronos` metrology.
 - [`data/watcher_noradar_bistatic.json`](data/watcher_noradar_bistatic.json) — Delta #27 host MTI verification, live `seq=19` & `seq=30` `40 MS/s` 48-tap PDPs, MIMO, and `16×16` Range-Doppler crops.
 - [`data/watcher_no802154_wideband.json`](data/watcher_no802154_wideband.json) — `No802154 v1.0.0` host tests, `seq=26` pre-fix seam-overflow forensics, and live `720`-dwell `Ch 11..26` survey.
-- [`data/watcher_campaign_log.json`](data/watcher_campaign_log.json) — all `42` dual-OTA auto-returns (`41` clean sweeps + `1` historical CB catch), 4 `v11.0.0` binary SHA-256s, and ELF object breakdown.
-- Prebuilt binaries and `SHA256SUMS.txt` are attached to the [`v11.0.0` GitHub Release](https://github.com/P1R4N351/Piranesi-SDR-Suite/releases/tag/v11.0.0).
+- [`data/watcher_campaign_log.json`](data/watcher_campaign_log.json) — all `42` dual-OTA auto-returns (`41` clean sweeps + `1` historical CB catch), 4 `v12.0.0` binary SHA-256s, and 14-stack ELF object breakdown (`168,599 B` DSP, `131 B` `.bss`).
+- Prebuilt binaries and `SHA256SUMS.txt` are attached to the [`v12.0.0` GitHub Release](https://github.com/P1R4N351/Piranesi-SDR-Suite/releases/tag/v12.0.0).
 
 ## License
 

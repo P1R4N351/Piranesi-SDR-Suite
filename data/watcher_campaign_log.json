@@ -1,26 +1,27 @@
 {
   "schema": "piranesi.sdr-campaign/v11",
-  "firmware_version": "11.0.0",
+  "firmware_version": "12.0.0",
   "ota_sweeps_completed": 41,
   "ota_auto_returns": 42,
   "circuit_breaker_trips": 0,
   "builds": {
     "sensecap_watcher": {
-      "bin": "piranesi-sdr-watcher-v11.0.0.bin",
-      "bin_bytes": 555920,
-      "bin_hex": "0x87b90",
-      "free_pct": 91.2,
-      "sha256": "fabbeecac493ae33e1bbca72dfacf9eb540f4ec3b1ff01e4bb294686dd9cd104",
+      "bin": "piranesi-sdr-watcher-v12.0.0.bin",
+      "bin_bytes": 575168,
+      "bin_hex": "0x8c6c0",
+      "ota_slot_bytes": 6291456,
+      "free_pct": 90.9,
+      "sha256": "efa6c8c94e65cd0f8b508cf1deb3aef463b8cdfd17982d828e59e95e51e94976",
       "no_tx_cmake": "PASS",
       "canary_guard": "OK"
     },
     "m5sticks3": {
-      "file": "piranesi-sdr-sticks3-v11.0.0.bin",
-      "bin_bytes": 441712,
-      "bin_hex": "0x6bd70",
+      "file": "piranesi-sdr-sticks3-v12.0.0.bin",
+      "bin_bytes": 461104,
+      "bin_hex": "0x70930",
       "ota_slot_bytes": 3145728,
-      "free_pct": 86.0,
-      "sha256": "a6372c8cb893d3d6d9f65eccc8a327c4cef78a5083a1962ffd6be62eb6831a52",
+      "free_pct": 85.3,
+      "sha256": "bc0b14a54286dc38f941c032b4bfa0a5c5b5cd106a984629bb6b4d7efdfdde16",
       "no_tx_cmake": "PASS",
       "canary_guard": "OK"
     }
@@ -2704,8 +2705,8 @@
       "resp_fap": 1.0
     }
   ],
-  "suite_version": "11.0.0",
-  "phy_stacks_count": 13,
+  "suite_version": "12.0.0",
+  "phy_stacks_count": 14,
   "watcher_80m_spans_ok": "305/305",
   "sticks3_80m_spans_ok": "225/225",
   "watcher_dual_ota_auto_returns": "42/42",
@@ -3220,5 +3221,185 @@
     "thirteen_phy_stacks_total_bss_bytes": 131,
     "runner_cli_sd_text_rodata_bytes": 69967,
     "runner_cli_sd_text_rodata_kib": 68.33
+  },
+  "builds_v12": {
+    "piranesi-sdr-watcher-v12.0.0.bin": {
+      "bytes": 575168,
+      "hex": "0x8c6c0",
+      "free_pct": 90.9,
+      "sha256": "efa6c8c94e65cd0f8b508cf1deb3aef463b8cdfd17982d828e59e95e51e94976",
+      "no_tx": "PASS",
+      "canary": "OK"
+    },
+    "piranesi-ble-watcher-v12.0.0.bin": {
+      "bytes": 574912,
+      "hex": "0x8c5c0",
+      "free_pct": 90.9,
+      "sha256": "c7584288a6f9711def42740fd7fc1ffcb6d1e143e17c71f6660ea0a3ed81f57b",
+      "no_tx": "PASS",
+      "canary": "OK"
+    },
+    "piranesi-radar-watcher-v12.0.0.bin": {
+      "bytes": 574960,
+      "hex": "0x8c5f0",
+      "free_pct": 90.9,
+      "sha256": "130ce9110fd7e97662a62d758e062c3762ec0e37eae48abd5f469b70a711b5fd",
+      "no_tx": "PASS",
+      "canary": "OK"
+    },
+    "piranesi-sdr-sticks3-v12.0.0.bin": {
+      "bytes": 461104,
+      "hex": "0x70930",
+      "free_pct": 85.3,
+      "sha256": "bc0b14a54286dc38f941c032b4bfa0a5c5b5cd106a984629bb6b4d7efdfdde16",
+      "no_tx": "PASS",
+      "canary": "OK"
+    }
+  },
+  "object_sizes_watcher_v12": {
+    "objects": {
+      "app_main.c.obj": {
+        "text": 7234,
+        "data": 0,
+        "bss": 23417
+      },
+      "sdr_runner.c.obj": {
+        "text": 54890,
+        "data": 0,
+        "bss": 8
+      },
+      "sdr_sd.c.obj": {
+        "text": 14596,
+        "data": 0,
+        "bss": 6
+      },
+      "ccsds/ccsds_phy.c.obj": {
+        "text": 2497,
+        "data": 0,
+        "bss": 0
+      },
+      "ccsds/ccsds_tables.c.obj": {
+        "text": 974,
+        "data": 0,
+        "bss": 0
+      },
+      "droneid/droneid_phy.c.obj": {
+        "text": 8096,
+        "data": 0,
+        "bss": 0
+      },
+      "droneid/droneid_tables.c.obj": {
+        "text": 3233,
+        "data": 0,
+        "bss": 0
+      },
+      "dsn/dsn_phy.c.obj": {
+        "text": 4116,
+        "data": 0,
+        "bss": 0
+      },
+      "dsn/dsn_rs.c.obj": {
+        "text": 3046,
+        "data": 0,
+        "bss": 0
+      },
+      "lora24/lora24_phy.c.obj": {
+        "text": 7030,
+        "data": 0,
+        "bss": 0
+      },
+      "lora24/lora24_tables.c.obj": {
+        "text": 2075,
+        "data": 0,
+        "bss": 0
+      },
+      "no802154/no802154_phy.c.obj": {
+        "text": 6704,
+        "data": 0,
+        "bss": 0
+      },
+      "noble/noble_phy.c.obj": {
+        "text": 7096,
+        "data": 0,
+        "bss": 0
+      },
+      "nobtclassic/nobtclassic.c.obj": {
+        "text": 8544,
+        "data": 0,
+        "bss": 0
+      },
+      "nodect/nodect.c.obj": {
+        "text": 5040,
+        "data": 0,
+        "bss": 0
+      },
+      "nogsm/nogsm.c.obj": {
+        "text": 11733,
+        "data": 0,
+        "bss": 0
+      },
+      "nonbiot/nonbiot.c.obj": {
+        "text": 15857,
+        "data": 0,
+        "bss": 0
+      },
+      "nopresence/nopresence.c.obj": {
+        "text": 10738,
+        "data": 0,
+        "bss": 0
+      },
+      "noradar/noradar_lte.c.obj": {
+        "text": 13283,
+        "data": 0,
+        "bss": 0
+      },
+      "noradar/noradar_pbr.c.obj": {
+        "text": 17064,
+        "data": 0,
+        "bss": 0
+      },
+      "sdr_nr/nr_ldpc.c.obj": {
+        "text": 3621,
+        "data": 0,
+        "bss": 0
+      },
+      "sdr_nr/nr_pdcch_pdsch.c.obj": {
+        "text": 8034,
+        "data": 0,
+        "bss": 0
+      },
+      "sdr_nr/nr_polar.c.obj": {
+        "text": 3356,
+        "data": 0,
+        "bss": 0
+      },
+      "sdr_nr/nr_sib1.c.obj": {
+        "text": 1130,
+        "data": 0,
+        "bss": 0
+      },
+      "sdr_nr/nr_ssb.c.obj": {
+        "text": 11235,
+        "data": 0,
+        "bss": 131
+      },
+      "sdr_nr/nr_tables.c.obj": {
+        "text": 9142,
+        "data": 0,
+        "bss": 0
+      },
+      "shockburst/sb_phy.c.obj": {
+        "text": 3772,
+        "data": 0,
+        "bss": 0
+      },
+      "shockburst/sb_tables.c.obj": {
+        "text": 1183,
+        "data": 0,
+        "bss": 0
+      }
+    },
+    "fourteen_phy_stacks_total_text_rodata_bytes": 168599,
+    "fourteen_phy_stacks_total_bss_bytes": 131
   }
 }

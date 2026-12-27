@@ -16,6 +16,7 @@
 #include "nobtclassic.h"
 #include "nodect.h"
 #include "nogsm.h"
+#include "nonbiot.h"
 #include "nopresence.h"
 #include "noradar.h"
 
@@ -31,6 +32,61 @@
 #define SDR_GSM_MAX_CH      300U
 #define SDR_GSM_MAX_PEAKS   12U
 #define SDR_GSM_MAX_CELLS   12U
+#define SDR_NBIOT_MAX_WINS  6U
+#define SDR_NBIOT_MAX_BINS  300U
+#define SDR_NBIOT_MAX_CANDS 8U
+#define SDR_NBIOT_MAX_CELLS 6U
+
+typedef struct {
+	uint32_t f_khz;
+	float rho_auto;
+	float rho_zc;
+	float snr_db;
+	float cfo_hz;
+} nonbiot_cand_t;
+
+typedef struct {
+	uint32_t f_khz;
+	uint8_t npss_locked;
+	uint8_t nsss_found;
+	uint8_t mib_ok;
+	uint8_t ports;
+	uint8_t rel14;
+	uint8_t nf_mod8;
+	uint16_t ncell_id;
+	uint16_t sfn;
+	uint8_t hyper_sfn;
+	uint8_t sched_sib1;
+	uint8_t sys_info_tag;
+	uint8_t ab_enabled;
+	uint8_t op_mode;
+	uint8_t op_param;
+	float rho_nsss;
+	float snr_db;
+	float cfo_hz;
+} nonbiot_cell_t;
+
+typedef struct {
+	uint16_t band_id;
+	int16_t gain;
+	uint8_t n_wins;
+	uint16_t n_bins;
+	uint16_t caps_16m;
+	uint16_t nb_caps;
+	uint32_t npss_hits;
+	uint32_t nsss_hits;
+	uint32_t mib_ok;
+	float max_rho_a;
+	float max_rho_z;
+	float nb_max_ra;
+	float nb_max_mf;
+	uint32_t win_lo_khz[SDR_NBIOT_MAX_WINS];
+	int16_t ch_db10[SDR_NBIOT_MAX_BINS];
+	uint8_t n_cands;
+	nonbiot_cand_t cands[SDR_NBIOT_MAX_CANDS];
+	uint8_t n_cells;
+	nonbiot_cell_t cells[SDR_NBIOT_MAX_CELLS];
+} nonbiot_run_result_t;
 
 typedef struct {
 	uint16_t arfcn;
@@ -279,6 +335,9 @@ typedef struct {
 	/* NoGSM simultaneous 75-ARFCN 16 MS/s PCS-1900 / DCS-1800 FCCH + SCH */
 	uint8_t gsm_active;
 	nogsm_run_result_t gsm;
+	/* NoNBIoT simultaneous 60-ch 16 MS/s NB-IoT NPSS + NSSS + NRS + NPBCH */
+	uint8_t nbiot_active;
+	nonbiot_run_result_t nbiot;
 	/* microSD lossless persistence metadata */
 	uint8_t sd_saved;
 	uint32_t sd_bytes;
@@ -296,6 +355,7 @@ void sdr_run_nopresence(uint16_t band_or_ch, int64_t deadline_us, sdr_run_result
 void sdr_run_nodect(uint16_t band, int64_t deadline_us, sdr_run_result_t *res);
 void sdr_run_nobtcl(uint16_t band, int64_t deadline_us, sdr_run_result_t *res);
 void sdr_run_nogsm(uint16_t band, int64_t deadline_us, sdr_run_result_t *res);
+void sdr_run_nonbiot(uint16_t band, int64_t deadline_us, sdr_run_result_t *res);
 void sdr_run_noaperture(uint16_t band, int64_t deadline_us, sdr_run_result_t *res);
 void sdr_run_lora24(uint8_t mode, int64_t deadline_us, sdr_run_result_t *res);
 void sdr_run_lora24_dwell(uint32_t mhz, int32_t if_khz, int bw_khz, int sf, int secs,

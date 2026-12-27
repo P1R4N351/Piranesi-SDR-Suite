@@ -1,14 +1,16 @@
 # Piranesi-SDR-Suite
 
-Receive-only dual-OTA ESP32-S3 SDR suite combining **thirteen complete modemless RF pipelines** plus a **canary-gated FAT32 microSD App Vault (`/sdcard/piranesi/apps/`) and lossless RF science data recorder (`/sdcard/piranesi/sdr/`)** — featuring **`NoGSM v1.0.0`** (bare ESP32-S3 `16 MS/s` `M=80` WOLA 75-ARFCN GSM PCS-1900 & DCS-1800 `FCCH`+`SCH` receiver, `11.5 KiB`, `0 B` `.bss`, `40×` FCCH suppression, `lpf=42` Nyquist-alias seam fix), **`NoBTClassic v1.0.0`** (`8.3 KiB`, `0 B` `.bss`, `222/222` live `80 MS/s` spans, `85` BCH(64,30) hits, live AFH Wi-Fi Ch 6 avoidance hole), **`NoDECT v1.1.0`** (`5.0 KiB`, `0 B` `.bss`, `16` live US DECT 6.0 R-CRC-16 decodes across 2 cells, `+0.864 MHz` guard-gap LO + IQ DC removal unblinding Ch 2 by `-26.91 dB` on Watcher and `-20.87 dB` on M5StickS3), **`NoPresence v1.0.0`**, **`NoAperture` (`NoRadar v1.2.1`)**, **`NoBLE v1.0`**, **`NoChronos v1.1`**, **`No802154 v1.0`**, and an **`810 MHz` live spectrum analyzer (`1842–2651 MHz`)** — in **`542.9 KiB`** (`555,920 B`) with automatic OTA slot return, hard watchdog timer, and interactive USB/UART CLI.
+Receive-only dual-OTA ESP32-S3 SDR suite combining **fourteen complete modemless RF pipelines** plus a **canary-gated FAT32 microSD App Vault (`/sdcard/piranesi/apps/`) and lossless RF science data recorder (`/sdcard/piranesi/sdr/`)** — featuring **`NoNBIoT v1.0.0`** (bare ESP32-S3 `16 MS/s` `M=64` WOLA 60-ch NB-IoT `NPSS`+`NSSS`+`NRS`+`NPBCH`/`MIB-NB` receiver, `15.5 KiB`, `0 B` `.bss`, `7/7` host tests incl. `+10 dB` adjacent LTE 15 kHz away, `100%` 6-phase live yield across `4,320` WB + `60` NB captures, `0` false positives), **`NoGSM v1.0.0`** (`11.5 KiB`, `0 B` `.bss`, `40×` FCCH suppression, `lpf=42` Nyquist-alias seam fix), **`NoBTClassic v1.0.0`** (`8.3 KiB`, `0 B` `.bss`, `222/222` live `80 MS/s` spans, `85` BCH(64,30) hits, live AFH Wi-Fi Ch 6 avoidance hole), **`NoDECT v1.1.0`** (`5.0 KiB`, `0 B` `.bss`, `16` live US DECT 6.0 R-CRC-16 decodes across 2 cells, `+0.864 MHz` guard-gap LO + IQ DC removal unblinding Ch 2 by `-26.91 dB` on Watcher and `-20.87 dB` on M5StickS3), **`NoPresence v1.0.0`**, **`NoAperture` (`NoRadar v1.2.1`)**, **`NoBLE v1.0`**, **`NoChronos v1.1`**, **`No802154 v1.0`**, and an **`810 MHz` live spectrum analyzer (`1842–2651 MHz`)** — in **`561.7 KiB`** (`575,168 B`) with automatic OTA slot return, hard watchdog timer, and interactive USB/UART CLI.
 
-> See **[SHOWCASE.md](SHOWCASE.md)** for full live hardware measurements across **`530/530` cumulative live `80 MS/s` spans (`100.0%`: `305` Watcher + `225` M5StickS3)**, **`42/42` Watcher dual-OTA auto-returns** (`0` CB trips on `v6–v11`), 11 publication-grade 300-DPI figures, live `NoGSM v1.0` (`fig11`), live `NoBTClassic v1.0` (`fig10`), live `NoDECT v1.1` (`fig9`), live `NoPresence` + empty-room control (`fig8`), live `NoAperture` `dual_lock=1` (`seq=35`), live `NoBLE` (`53` CRC-24 1M), SD App Vault & Delta #27 canary rejection proof, and honest nulls.
+> See **[SHOWCASE.md](SHOWCASE.md)** for full live hardware measurements across **`530/530` cumulative live `80 MS/s` spans (`100.0%`: `305` Watcher + `225` M5StickS3)**, **`42/42` Watcher dual-OTA auto-returns** (`0` CB trips on `v6–v11`), 12 publication-grade 300-DPI figures, live `NoNBIoT v1.0` (`fig12`), live `NoGSM v1.0` (`fig11`), live `NoBTClassic v1.0` (`fig10`), live `NoDECT v1.1` (`fig9`), live `NoPresence` + empty-room control (`fig8`), live `NoAperture` `dual_lock=1` (`seq=35`), live `NoBLE` (`53` CRC-24 1M), SD App Vault & Delta #27 canary rejection proof, and honest nulls.
 
-![NoGSM v1.0 Simultaneous 75-ARFCN 16 MS/s GSM PCS-1900 & DCS-1800 Receiver (v11.0.0)](docs/figures/fig11_nogsm_wideband_pcs_dcs.png)
+![NoNBIoT v1.0 Simultaneous 60-Ch 16 MS/s NB-IoT Receiver & Live LTE Guard-Band Survey (v12.0.0)](docs/figures/fig12_nonbiot_wideband_lte_guardband.png)
 
-## Integrated Frontiers (`v11.0.0`, all receive-only)
+## Integrated Frontiers (`v12.0.0`, all receive-only)
 
-1. **`NoGSM v1.0.0` (`lora24_elrs` `band=0|18|19` | CLI `gsm [pcs|dcs] [secs]`)** — Mixed-radix `M=80` (`5×16`) 2×-oversampled 4-tap WOLA polyphase DFT (`16.000 MS/s / 80 = 200.000 kHz` exact 3GPP TS 45.002 grid, `-100 kHz` pre-shift + `.500 MHz` guard-gap LOs, `lpf=42` anti-aliasing), median-floor FCCH tone detector (`>= 6.0 dB`, `[45, 90] kHz`, `rho >= 0.88`, burst contrast `>= 0.30`), CFO-invariant lag-1 differential Laurent SCH sync (`rho_sch >= 0.62`), exact complex `3×3` Cramer LS/MMSE EQ + 5-tap CIR, `r=1/2 K=5` Viterbi, and `CRC-10` (`11,733 B`, `0 B` `.bss`, `<= 60` lines/fn; public PHY sync only, zero voice/SMS/IMSI/TMSI). **Live Watcher `seq=41` (`v11.0.0-pre`, `LPF_AUTO`, `4,823 B` SD record) vs tightened `M5StickS3` `v11.0.0` (`lpf=42`): `40×` FCCH suppression (`477 → 12` PCS-1900, `0` DCS-1800), `10.5×` SCH false-sync drop (`62.1% → 5.9%` PCS, `0%` DCS), `-5.8 → -0.3 dB` seam-alias fix at `1975.0 MHz`, honest null `0/140` live SCH indoors.**
+1. **`NoNBIoT v1.0.0` (`selftest` `band=2|3|7|41|66` | CLI `nbiot [b2|b66|b3|b7|all] [secs]`)** — `16.000 -> 15.360 MS/s` `M=64` 2×-oversampled 4-tap WOLA polyphase DFT (`60` channels @ `240.0 kHz`, `14.4 MHz` span), 2-stage narrowband decimation (25-tap `360 kHz` Hann AA + 33-tap `105 kHz` Blackman `nb_lpf`, `-47.9 dB @ 240 kHz`), `min_e` float32 prefix-sum cancellation guard, `2,016`-hypothesis NSSS (`ZC N=131`, Hadamard `b_q` masks), `1P/2P` Rel-13/14 NRS + Alamouti SFBC + `r=1/3 K=7` TBCC Viterbi + `CRC-16` (`15,857 B`, `0 B` `.bss`, zero `malloc`, `<= 60` lines/fn; public broadcast PHY timing/mode only, zero IMSI/TMSI/MAC/MCC/MNC/TAC/CellID). **Host `-Werror`: `7/7` PASS (`TEST 7` `+10 dB` adjacent 5 MHz LTE 15 kHz away -> `rz=0.90, mf=0.97, PCI=291, SFN=612`). Live `M5StickS3` 3-run ablation: `nbiot_wait_until_near()` restored capture yield from `28%/25%` (`3 ms` IRQ-wait drop) to `100.0%` (`72/72` wideband = `4,320` channel-captures, `60/60` narrowband anchors); honest null `max_rz = 0.302` (B2) / `0.310` (B66) / `0.300` (B3 NA ctrl), `nb_mf = 0.091 / 0.120`, `0` false positives.**
+
+2. **`NoGSM v1.0.0` (`lora24_elrs` `band=0|18|19` | CLI `gsm [pcs|dcs] [secs]`)** — Mixed-radix `M=80` (`5×16`) 2×-oversampled 4-tap WOLA polyphase DFT (`16.000 MS/s / 80 = 200.000 kHz` exact 3GPP TS 45.002 grid, `-100 kHz` pre-shift + `.500 MHz` guard-gap LOs, `lpf=42` anti-aliasing), median-floor FCCH tone detector (`>= 6.0 dB`, `[45, 90] kHz`, `rho >= 0.88`, burst contrast `>= 0.30`), CFO-invariant lag-1 differential Laurent SCH sync (`rho_sch >= 0.62`), exact complex `3×3` Cramer LS/MMSE EQ + 5-tap CIR, `r=1/2 K=5` Viterbi, and `CRC-10` (`11,733 B`, `0 B` `.bss`, `<= 60` lines/fn; public PHY sync only, zero voice/SMS/IMSI/TMSI). **Live Watcher `seq=41` (`v11.0.0-pre`, `LPF_AUTO`, `4,823 B` SD record) vs tightened `M5StickS3` `v11.0.0` (`lpf=42`): `40×` FCCH suppression (`477 → 12` PCS-1900, `0` DCS-1800), `10.5×` SCH false-sync drop (`62.1% → 5.9%` PCS, `0%` DCS), `-5.8 → -0.3 dB` seam-alias fix at `1975.0 MHz`, honest null `0/140` live SCH indoors.**
 
 2. **`NoBTClassic v1.0.0` (`lora24_all` `band=0` | CLI `btclassic [s]` / `btcl [s]`)** — Mixed-radix 2×-oversampled 4-tap WOLA polyphase DFT (`M=80` 69-ch @ `80 MS/s`, `M=40` 35-ch @ `40 MS/s`), exact `BCH(64,30)` (`0x585713DA9`) with Barker bit-0/bit-63 disambiguation, `1/3`-FEC header verifier, `BR/EDR/ID` classifier, steady-plateau OLS `h ∈ [0.24, 0.365]` BLE gate, and salted FNV-1a 16-bit `piconet_hash16` (`8,544 B`, `0 B` `.bss`, `<= 60` lines/fn; raw LAP/payload never stored/emitted). **Live `222/222` `80 MS/s` 69-ch spans (`118` Watcher `seq=39` + `104` M5StickS3 = `100.0%`), `ac=73` (`32` ch, `3` piconets `0x865b`/`0x0712`/`0x67e2`, `3,703 B` SD record) + `ac=12` (`8` ch, `0xfaaf`, `12/12 fec=18`), and live AFH Wi-Fi Ch 6 avoidance hole (`ch 23..53 = 0/73` W, `0/12` S3).**
 
@@ -40,7 +42,7 @@ Receive-only dual-OTA ESP32-S3 SDR suite combining **thirteen complete modemless
 - `job_magic` (`0x53445231`) is immediately disarmed to `0`; hard `esp_timer` watchdog (`duration_s + 5 s`) guarantees return.
 - Full strict RFC-8259 records write to `/sdcard/piranesi/sdr/seq_<NNNNN>_*.json` + `manifest.ndjson`; `<= 1,024 B` summaries echo `seq` in NVS.
 
-## Build & Prebuilt `v11.0.0` Binaries (ESP-IDF v6.1.1)
+## Build & Prebuilt `v12.0.0` Binaries (ESP-IDF v6.1.1)
 
 ```sh
 source /path/to/esp-idf-v6.1.1/export.sh
@@ -56,10 +58,10 @@ idf.py -B build-s-suite -DSDR_BOARD=m5sticks3 -DSDR_APP_PROFILE=suite -DIDF_TARG
 
 | Artifact | Size | OTA Free | SHA-256 | `no_tx` / Canary |
 |---|---:|---:|---|---|
-| `piranesi-sdr-watcher-v11.0.0.bin` | `555,920 B` (`0x87b90`) | `91.2%` | `fabbeecac493ae33e1bbca72dfacf9eb540f4ec3b1ff01e4bb294686dd9cd104` | `PASS` / `OK` |
-| `piranesi-ble-watcher-v11.0.0.bin` | `555,632 B` (`0x87a70`) | `91.2%` | `938b883c4db6114f2aa249568da507d3e8edcfc162e6a821b7cd2f6d3b443b46` | `PASS` / `OK` |
-| `piranesi-radar-watcher-v11.0.0.bin` | `555,680 B` (`0x87aa0`) | `91.2%` | `163bcb49621fe3573412130878a772e0c77eb4365ec645f767e80ace71e44bd4` | `PASS` / `OK` |
-| `piranesi-sdr-sticks3-v11.0.0.bin` | `441,712 B` (`0x6bd70`) | `86.0%` | `a6372c8cb893d3d6d9f65eccc8a327c4cef78a5083a1962ffd6be62eb6831a52` | `PASS` / `OK` |
+| `piranesi-sdr-watcher-v12.0.0.bin` | `575,168 B` (`0x8c6c0`) | `90.9%` | `efa6c8c94e65cd0f8b508cf1deb3aef463b8cdfd17982d828e59e95e51e94976` | `PASS` / `OK` |
+| `piranesi-ble-watcher-v12.0.0.bin` | `574,912 B` (`0x8c5c0`) | `90.9%` | `c7584288a6f9711def42740fd7fc1ffcb6d1e143e17c71f6660ea0a3ed81f57b` | `PASS` / `OK` |
+| `piranesi-radar-watcher-v12.0.0.bin` | `574,960 B` (`0x8c5f0`) | `90.9%` | `130ce9110fd7e97662a62d758e062c3762ec0e37eae48abd5f469b70a711b5fd` | `PASS` / `OK` |
+| `piranesi-sdr-sticks3-v12.0.0.bin` | `461,104 B` (`0x70930`) | `85.3%` | `bc0b14a54286dc38f941c032b4bfa0a5c5b5cd106a984629bb6b4d7efdfdde16` | `PASS` / `OK` |
 
 ## Host Unit Tests
 
@@ -69,6 +71,7 @@ cc -std=c11 -O2 -Wall -Wextra -Werror -o /tmp/test_sd tests/test_sdr_sd_model.c 
 
 ## Standalone Repos & Upstream PRs
 
+- [`P1R4N351/NoNBIoT`](https://github.com/P1R4N351/NoNBIoT) (`v1.0.0`)
 - [`P1R4N351/NoGSM`](https://github.com/P1R4N351/NoGSM) (`v1.0.0`)
 - [`P1R4N351/NoBTClassic`](https://github.com/P1R4N351/NoBTClassic) (`v1.0.0`)
 - [`P1R4N351/NoDECT`](https://github.com/P1R4N351/NoDECT) (`v1.1.0`)

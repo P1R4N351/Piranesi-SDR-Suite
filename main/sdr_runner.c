@@ -17,6 +17,7 @@
 #include <string.h>
 
 #include "esp_heap_caps.h"
+#include "esp_rom_sys.h"
 #include "esp_sdr/esp_sdr.h"
 #include "esp_timer.h"
 #include "freertos/FreeRTOS.h"
@@ -3026,13 +3027,302 @@ void sdr_run_nogsm(uint16_t band, int64_t deadline_us, sdr_run_result_t *res)
 	       g->fcch_hits, g->sch_sync, g->sch_ok, (unsigned)g->n_cells);
 }
 
+/* ---- NoNBIoT: Simultaneous 60-ch (14.4 MHz) 16 MS/s NB-IoT NPSS+NSSS+NPBCH ---- */
+
+static uint8_t nbiot_load_windows(uint16_t band, uint32_t wins[SDR_NBIOT_MAX_WINS])
+{
+	if (band == 2u) {
+		wins[0] = 1937500u; wins[1] = 1957500u; wins[2] = 1975000u; wins[3] = 1984500u;
+		return 4u;
+	}
+	if (band == 66u) {
+		wins[0] = 2117500u; wins[1] = 2132500u; wins[2] = 2147500u;
+		wins[3] = 2162500u; wins[4] = 2175000u;
+		return 5u;
+	}
+	if (band == 3u) {
+		wins[0] = 1850000u; wins[1] = 1864000u; wins[2] = 1874000u;
+		return 3u;
+	}
+	if (band == 7u) {
+		wins[0] = 2605000u; wins[1] = 2627500u; wins[2] = 2642500u;
+		return 3u;
+	}
+	wins[0] = 1937500u; wins[1] = 1957500u; wins[2] = 1975000u;
+	wins[3] = 2132500u; wins[4] = 2162500u;
+	return 5u;
+}
+
+static void nbiot_record_cand(nonbiot_run_result_t *nb, uint32_t f_khz,
+			      const nonbiot_npss_hit_t *ht)
+{
+	for (uint8_t i = 0u; i < nb->n_cands; i++) {
+		const uint32_t df = (f_khz > nb->cands[i].f_khz)
+			? (f_khz - nb->cands[i].f_khz) : (nb->cands[i].f_khz - f_khz);
+		if (df <= 150000u) {
+			if (ht->rho_zc > nb->cands[i].rho_zc) {
+				nb->cands[i].f_khz = f_khz; nb->cands[i].rho_auto = ht->rho_auto;
+				nb->cands[i].rho_zc = ht->rho_zc; nb->cands[i].snr_db = ht->snr_db;
+				nb->cands[i].cfo_hz = ht->cfo_hz;
+			}
+			return;
+		}
+	}
+	int slot = (int)nb->n_cands;
+	if (slot >= (int)SDR_NBIOT_MAX_CANDS) {
+		slot = 0;
+		for (int i = 1; i < (int)SDR_NBIOT_MAX_CANDS; i++) {
+			if (nb->cands[i].rho_zc < nb->cands[slot].rho_zc) slot = i;
+		}
+		if (ht->rho_zc <= nb->cands[slot].rho_zc) return;
+	} else {
+		nb->n_cands++;
+	}
+	nb->cands[slot].f_khz = f_khz; nb->cands[slot].rho_auto = ht->rho_auto;
+	nb->cands[slot].rho_zc = ht->rho_zc; nb->cands[slot].snr_db = ht->snr_db;
+	nb->cands[slot].cfo_hz = ht->cfo_hz;
+}
+
+static void nbiot_wait_until_near(uint64_t t_at)
+{
+	for (uint32_t i = 0u; i < 60u; i++) {
+		const uint64_t nc = sdr_cycles64();
+		if (t_at <= nc + 360000ULL) break; /* <= 1.50 ms left */
+		esp_rom_delay_us(250u);
+	}
+}
+
+static void nbiot_probe_target(nonbiot_ws_t *ws, nonbiot_npbch_acc_t *acc, uint32_t *buf,
+			       float (*dec_iq)[2], uint32_t f_khz, int32_t xtal_ppb,
+			       int64_t deadline_us, nonbiot_run_result_t *nb)
+{
+	if (nb->n_cells >= SDR_NBIOT_MAX_CELLS || f_khz < 1843000u) return;
+	const uint32_t lo_khz = f_khz - 500u;
+	const int trc = esp_sdr_set_freq_khz(lo_khz);
+	if (trc != 0 && trc != -ERANGE) return;
+	const float lo_off = -(float)esp_sdr_get_lo_residual_hz();
+	const float mix_hz = 500000.0f + lo_off;
+	const uint64_t p_frame = nonbiot_frame_cycles(xtal_ppb);
+	bool locked = false;
+	uint64_t t_sf5 = 0ULL;
+	float cfo_hz = 0.0f;
+	nonbiot_npss_lock_t lk = { 0 };
+	uint64_t t_base = sdr_cycles64() + 600000ULL;
+	for (uint32_t ph = 0u; ph < 6u && !time_expired(deadline_us); ph++) {
+		uint64_t t_at = t_base + (uint64_t)ph * 400000ULL; /* 1.667 ms step, frame-modulo */
+		const uint64_t nc = sdr_cycles64();
+		if (t_at < nc + 480000ULL) {
+			const uint64_t skip = (nc + 480000ULL - t_at + p_frame - 1ULL) / p_frame;
+			t_at += skip * p_frame;
+		}
+		nbiot_wait_until_near(t_at);
+		struct esp_sdr_rx_span sp = { 0 };
+		if (esp_sdr_rx_capture_span_at(ESP_SDR_RATE_16MSPS, ESP_SDR_RX_SPAN_MAX,
+					       t_at, 3000u, NULL, NULL, &sp) != 0 || sp.count < 16000u) {
+			continue;
+		}
+		const uint32_t n = (sp.count < ESP_SDR_RX_SPAN_MAX) ? sp.count : ESP_SDR_RX_SPAN_MAX;
+		esp_sdr_rx_span_copy(&sp, 0u, n, buf);
+		nb->nb_caps++;
+		const int nd = nonbiot_decimate_16m_to_1m92(ws, buf, (int)n, mix_hz, dec_iq, 5600);
+		const bool lk_ok = nonbiot_npss_lock_1m92(ws, dec_iq, nd, &lk);
+		if (lk.rho_auto > nb->nb_max_ra) nb->nb_max_ra = lk.rho_auto;
+		if (lk.rho_mf > nb->nb_max_mf) nb->nb_max_mf = lk.rho_mf;
+		if (lk_ok) {
+			locked = true;
+			cfo_hz = lk.cfo_hz;
+			t_sf5 = sp.t0 + (uint64_t)llround((double)lk.sf5_start * 125.0);
+			nb->npss_hits++;
+			break;
+		}
+		vTaskDelay(1);
+	}
+	if (!locked) return;
+	nonbiot_cell_t *cell = &nb->cells[nb->n_cells++];
+	memset(cell, 0, sizeof(*cell));
+	cell->f_khz = f_khz; cell->npss_locked = 1u;
+	cell->cfo_hz = cfo_hz; cell->snr_db = lk.snr_db;
+	uint8_t nf_mod8_0 = 0u;
+	bool nsss_ok = false;
+	uint64_t first_sf0_cyc = 0ULL;
+	for (uint32_t k = 0u; k < 8u && !time_expired(deadline_us); k++) {
+		const uint32_t step_f = nsss_ok ? (2u * k) : k;
+		const uint64_t t_sf9 = t_sf5 + 960000ULL + (uint64_t)step_f * p_frame;
+		const uint64_t nc = sdr_cycles64();
+		uint64_t t_target = t_sf9;
+		while (t_target < nc + 720000ULL) t_target += (nsss_ok ? (2ULL * p_frame) : p_frame);
+		const uint64_t t_at = t_target - 84000ULL; /* 350 us pre-margin */
+		const int64_t wms = (int64_t)((t_at > nc + 720000ULL) ? ((t_at - nc - 480000ULL) / 240000ULL) : 0ULL);
+		if (wms > 0 && wms < 500) vTaskDelay(pdMS_TO_TICKS((uint32_t)wms));
+		nbiot_wait_until_near(t_at);
+		struct esp_sdr_rx_span sp = { 0 };
+		if (esp_sdr_rx_capture_span_at(ESP_SDR_RATE_16MSPS, ESP_SDR_RX_SPAN_MAX,
+					       t_at, 4000u, NULL, NULL, &sp) != 0 || sp.count < 40000u) {
+			continue;
+		}
+		const uint32_t n = (sp.count < ESP_SDR_RX_SPAN_MAX) ? sp.count : ESP_SDR_RX_SPAN_MAX;
+		esp_sdr_rx_span_copy(&sp, 0u, n, buf);
+		nb->nb_caps++;
+		const int nd = nonbiot_decimate_16m_to_1m92(ws, buf, (int)n, mix_hz, dec_iq, 5600);
+		const int32_t sf9_s = (int32_t)llround(((double)t_target - (double)sp.t0) / 125.0);
+		if (!nsss_ok) {
+			nonbiot_nsss_out_t ns;
+			if (nonbiot_decode_nsss_1m92(ws, dec_iq, nd, sf9_s, cfo_hz, &ns)) {
+				nsss_ok = true;
+				nb->nsss_hits++;
+				cell->nsss_found = 1u; cell->ncell_id = ns.ncell_id;
+				cell->rho_nsss = ns.rho_nsss; cell->snr_db = ns.snr_db;
+				nf_mod8_0 = (uint8_t)((2u * (uint32_t)ns.nf_div2_mod4 + 1u) & 7u);
+				cell->nf_mod8 = nf_mod8_0;
+				first_sf0_cyc = t_target + 240000ULL;
+				nonbiot_npbch_acc_reset(acc, ns.ncell_id);
+				acc->nf_mod8_first = nf_mod8_0;
+			}
+		}
+		if (nsss_ok) {
+			const uint64_t df = ((t_target + 240000ULL) - first_sf0_cyc + p_frame / 2ULL) / p_frame;
+			const uint32_t nf_abs = (uint32_t)nf_mod8_0 + (uint32_t)df;
+			(void)nonbiot_npbch_accum_sf0(ws, dec_iq, nd, sf9_s + 1920,
+						      (uint8_t)((nf_abs >> 3) & 7u),
+						      (uint8_t)(nf_abs & 7u), cfo_hz, acc);
+			nonbiot_mib_t mib;
+			if (nonbiot_npbch_try_decode(ws, acc, &mib)) {
+				nb->mib_ok++;
+				cell->mib_ok = 1u; cell->ports = mib.ports; cell->rel14 = mib.rel14;
+				cell->sfn = mib.sfn; cell->hyper_sfn = mib.hyper_sfn_lsb;
+				cell->sched_sib1 = mib.sched_sib1; cell->sys_info_tag = mib.sys_info_tag;
+				cell->ab_enabled = mib.ab_enabled; cell->op_mode = mib.op_mode;
+				cell->op_param = mib.op_param;
+				printf("[NONBIOT] MIB OK f=%u PCI=%u SFN=%u p=%u r14=%u op=%s\n",
+				       (unsigned)f_khz, (unsigned)cell->ncell_id, (unsigned)cell->sfn,
+				       (unsigned)cell->ports, (unsigned)cell->rel14,
+				       nonbiot_opmode_name(cell->op_mode));
+				break;
+			}
+		}
+		vTaskDelay(1);
+	}
+}
+
+void sdr_run_nonbiot(uint16_t band, int64_t deadline_us, sdr_run_result_t *res)
+{
+	if (!sdr_radio_ensure_init()) {
+		strncpy(res->reason, "nbiot_init_fail", sizeof(res->reason) - 1);
+		return;
+	}
+	nonbiot_ws_t *ws = (nonbiot_ws_t *)alloc_prefer_psram(sizeof(*ws));
+	nonbiot_npbch_acc_t *acc = (nonbiot_npbch_acc_t *)alloc_prefer_psram(sizeof(*acc));
+	nonbiot_scan_out_t *so = (nonbiot_scan_out_t *)alloc_prefer_psram(sizeof(*so));
+	uint32_t *buf = (uint32_t *)alloc_prefer_psram(
+		(size_t)(ESP_SDR_RX_SPAN_MAX + 2048U) * sizeof(uint32_t));
+	float (*dec_iq)[2] = (float (*)[2])alloc_prefer_psram(5600U * 2U * sizeof(float));
+	float *db_acc = (float *)alloc_prefer_psram(SDR_NBIOT_MAX_BINS * sizeof(float));
+	uint16_t *db_cnt = (uint16_t *)alloc_prefer_psram(SDR_NBIOT_MAX_BINS * sizeof(uint16_t));
+	if (!ws || !acc || !so || !buf || !dec_iq || !db_acc || !db_cnt) {
+		free(db_cnt); free(db_acc); free(dec_iq); free(buf); free(so); free(acc); free(ws);
+		strncpy(res->reason, "nbiot_oom", sizeof(res->reason) - 1);
+		return;
+	}
+	memset(db_acc, 0, SDR_NBIOT_MAX_BINS * sizeof(float));
+	memset(db_cnt, 0, SDR_NBIOT_MAX_BINS * sizeof(uint16_t));
+	nonbiot_init(ws);
+	nonbiot_run_result_t *nb = &res->nbiot;
+	memset(nb, 0, sizeof(*nb));
+	res->nbiot_active = 1u;
+	nb->band_id = band;
+	nb->n_wins = nbiot_load_windows(band, nb->win_lo_khz);
+	nb->n_bins = (uint16_t)((uint16_t)nb->n_wins * NONBIOT_NUM_CH);
+	int gain = lock_optimal_rx_gain(nb->win_lo_khz[0] / 1000u, 42, NULL);
+	if (gain < 44) gain = 44;
+	if (gain > 62) gain = 62;
+	(void)esp_sdr_rx_set_gain(gain);
+	(void)esp_sdr_rx_set_lpf(42);
+	nb->gain = (int16_t)gain;
+
+	const int64_t now = esp_timer_get_time();
+	const int64_t pA_end = (deadline_us > now) ? (now + ((deadline_us - now) * 55LL) / 100LL) : 0LL;
+	const uint64_t p_frame = nonbiot_frame_cycles(res->xtal_ppb);
+	for (uint8_t w = 0u; w < nb->n_wins && !time_expired(pA_end); w++) {
+		const uint32_t lo_khz = nb->win_lo_khz[w];
+		const int trc = esp_sdr_set_freq_khz(lo_khz);
+		if (trc != 0 && trc != -ERANGE) continue;
+		const int32_t lo_res_khz = (int32_t)lrintf(-(float)esp_sdr_get_lo_residual_hz() * 0.001f);
+		const uint64_t t_w0 = sdr_cycles64() + 720000ULL;
+		for (uint32_t ph = 0u; ph < 6u && !time_expired(pA_end); ph++) {
+			uint64_t t_at = t_w0 + (uint64_t)ph * 400000ULL; /* 1.667 ms step, frame-modulo */
+			const uint64_t nc = sdr_cycles64();
+			if (t_at < nc + 480000ULL) {
+				const uint64_t skip = (nc + 480000ULL - t_at + p_frame - 1ULL) / p_frame;
+				t_at += skip * p_frame;
+			}
+			nbiot_wait_until_near(t_at);
+			struct esp_sdr_rx_span sp = { 0 };
+			if (esp_sdr_rx_capture_span_at(ESP_SDR_RATE_16MSPS, ESP_SDR_RX_SPAN_MAX,
+						       t_at, 3000u, NULL, NULL, &sp) != 0 || sp.count < 16000u) {
+				continue;
+			}
+			const uint32_t n = (sp.count < ESP_SDR_RX_SPAN_MAX) ? sp.count : ESP_SDR_RX_SPAN_MAX;
+			esp_sdr_rx_span_copy(&sp, 0u, n, buf);
+			nb->caps_16m++;
+			if (nonbiot_scan_60ch_16m(ws, buf, (int)n, so) == 0) {
+				if (so->max_rho_a > nb->max_rho_a) nb->max_rho_a = so->max_rho_a;
+				if (so->max_rho_z > nb->max_rho_z) nb->max_rho_z = so->max_rho_z;
+				const uint16_t off_b = (uint16_t)((uint16_t)w * NONBIOT_NUM_CH);
+				for (uint16_t c = 0u; c < NONBIOT_NUM_CH; c++) {
+					if (off_b + c < SDR_NBIOT_MAX_BINS && isfinite(so->ch_dbfs[c])) {
+						db_acc[off_b + c] += so->ch_dbfs[c];
+						db_cnt[off_b + c]++;
+					}
+				}
+				for (uint8_t h = 0u; h < so->n_hits; h++) {
+					nb->npss_hits++;
+					const int32_t f_khz = (int32_t)lo_khz + lo_res_khz + (so->hits[h].offset_hz / 1000);
+					if (f_khz > 1842000) nbiot_record_cand(nb, (uint32_t)f_khz, &so->hits[h]);
+				}
+			}
+			vTaskDelay(1);
+		}
+	}
+	for (uint16_t i = 0u; i < nb->n_bins && i < SDR_NBIOT_MAX_BINS; i++) {
+		const float db = (db_cnt[i] > 0u) ? (db_acc[i] / (float)db_cnt[i]) : -96.0f;
+		nb->ch_db10[i] = (int16_t)lrintf(db * 10.0f);
+	}
+	/* Phase B: narrowband NPSS->NSSS->NRS->NPBCH on Phase-A hits + guard-band fallback */
+	uint32_t probes[8];
+	uint8_t n_probes = 0u;
+	for (uint8_t i = 0u; i < nb->n_cands && n_probes < 4u; i++) {
+		probes[n_probes++] = nb->cands[i].f_khz;
+	}
+	if (nb->n_cands < 2u && (band == 2u || band == 66u || band == 0u)) {
+		static const uint32_t b2_gb[4] = { 1930653u, 1944348u, 1970403u, 1979598u };
+		static const uint32_t b66_gb[6] = { 2110903u, 2119598u, 2120403u, 2129098u, 2160153u, 2164848u };
+		const uint32_t *fb = (band == 66u) ? b66_gb : b2_gb;
+		const int n_fb = (band == 66u) ? 6 : 4;
+		for (int i = 0; i < n_fb && n_probes < 8u; i++) probes[n_probes++] = fb[i];
+	}
+	for (uint8_t i = 0u; i < n_probes && !time_expired(deadline_us); i++) {
+		nbiot_probe_target(ws, acc, buf, dec_iq, probes[i], res->xtal_ppb, deadline_us, nb);
+	}
+	(void)esp_sdr_rx_set_gain(ESP_SDR_RX_GAIN_AUTO);
+	(void)esp_sdr_rx_set_lpf(ESP_SDR_RX_LPF_AUTO);
+	free(db_cnt); free(db_acc); free(dec_iq); free(buf); free(so); free(acc); free(ws);
+	res->ok = (nb->caps_16m > 0u) || res->ok;
+	printf("[NONBIOT] Done: b=%u g=%d c16=%u nb=%u npss=%" PRIu32 " nsss=%" PRIu32
+	       " mib=%" PRIu32 " ra=%.2f rz=%.2f nra=%.2f nmf=%.2f cands=%u cells=%u\n",
+	       (unsigned)nb->band_id, (int)nb->gain, (unsigned)nb->caps_16m, (unsigned)nb->nb_caps,
+	       nb->npss_hits, nb->nsss_hits, nb->mib_ok,
+	       (double)nb->max_rho_a, (double)nb->max_rho_z,
+	       (double)nb->nb_max_ra, (double)nb->nb_max_mf,
+	       (unsigned)nb->n_cands, (unsigned)nb->n_cells);
+}
+
 /* ---- Compact NVS JSON Formatters (< 1024 B) ---- */
 
 static void format_spectrum_json(const sdr_run_result_t *res, char *buf, int buf_len)
 {
 	int off = snprintf(
 		buf, (size_t)buf_len,
-		"{\"ok\":%s,\"v\":\"11.0.0\",\"seq\":%" PRIu32 ",\"mode\":\"%s\",\"band\":%u"
+		"{\"ok\":%s,\"v\":\"12.0.0\",\"seq\":%" PRIu32 ",\"mode\":\"%s\",\"band\":%u"
 		",\"elapsed_ms\":%" PRIu32 ",\"spec\":{\"f0\":%u,\"step\":%u,\"n\":%u"
 		",\"gain\":%d,\"locked\":%u,\"min\":%.1f,\"max\":%.1f,\"peaks\":[",
 		res->ok ? "true" : "false", res->seq, sdr_mode_name(res->mode),
@@ -3056,7 +3346,7 @@ static void format_chronos_json(const sdr_run_result_t *res, char *buf, int buf_
 {
 	int off = snprintf(
 		buf, (size_t)buf_len,
-		"{\"ok\":%s,\"v\":\"11.0.0\",\"seq\":%" PRIu32 ",\"mode\":\"%s\",\"band\":%u"
+		"{\"ok\":%s,\"v\":\"12.0.0\",\"seq\":%" PRIu32 ",\"mode\":\"%s\",\"band\":%u"
 		",\"elapsed_ms\":%" PRIu32 ",\"chronos\":{\"pts\":%u,\"n\":%u"
 		",\"mean_ppb\":%" PRId32 ",\"std\":%.1f,\"drift\":%.2f"
 		",\"pss\":%.2f,\"sss\":%.2f,\"sh\":%u,\"vh\":%u,\"mt\":%u"
@@ -3086,7 +3376,7 @@ static void format_radar_json(const sdr_run_result_t *res, char *buf, int buf_le
 	const noradar_result_t *r = &res->radar;
 	int off = snprintf(
 		buf, (size_t)buf_len,
-		"{\"ok\":%s,\"v\":\"11.0.0\",\"seq\":%" PRIu32 ",\"mode\":\"%s\",\"band\":%u"
+		"{\"ok\":%s,\"v\":\"12.0.0\",\"seq\":%" PRIu32 ",\"mode\":\"%s\",\"band\":%u"
 		",\"elapsed_ms\":%" PRIu32 ",\"radar\":{\"khz\":%ld,\"pci\":%d,\"tdd\":%u"
 		",\"prb\":%u,\"p\":%u,\"ppb\":%ld,\"g\":%d,\"M\":%u,\"prf\":%.0f"
 		",\"snr\":%.1f,\"coh\":%.1f,\"sup\":%.1f,\"tau\":%.0f"
@@ -3121,7 +3411,7 @@ static void format_zigbee_json(const sdr_run_result_t *res, char *buf, int buf_l
 {
 	int off = snprintf(
 		buf, (size_t)buf_len,
-		"{\"ok\":%s,\"v\":\"11.0.0\",\"seq\":%" PRIu32 ",\"mode\":\"%s\",\"band\":%u"
+		"{\"ok\":%s,\"v\":\"12.0.0\",\"seq\":%" PRIu32 ",\"mode\":\"%s\",\"band\":%u"
 		",\"elapsed_ms\":%" PRIu32 ",\"zigbee\":{\"c40\":%u,\"c16\":%u"
 		",\"sfd\":%" PRIu32 ",\"crc\":%" PRIu32 ",\"g\":%d,\"ch_db\":[",
 		res->ok ? "true" : "false", res->seq, sdr_mode_name(res->mode),
@@ -3157,7 +3447,7 @@ static void format_ble_json(const sdr_run_result_t *res, char *buf, int buf_len)
 {
 	int off = snprintf(
 		buf, (size_t)buf_len,
-		"{\"ok\":%s,\"v\":\"11.0.0\",\"seq\":%" PRIu32 ",\"mode\":\"%s\",\"band\":%u"
+		"{\"ok\":%s,\"v\":\"12.0.0\",\"seq\":%" PRIu32 ",\"mode\":\"%s\",\"band\":%u"
 		",\"elapsed_ms\":%" PRIu32 ",\"ble\":{\"c80\":%u,\"sp\":%u,\"c40\":%u"
 		",\"m1\":%" PRIu32 ",\"m2\":%" PRIu32 ",\"dh\":%" PRIu32
 		",\"adv\":%" PRIu32 ",\"aux\":%" PRIu32 ",\"g\":%d,\"db\":[",
@@ -3199,7 +3489,7 @@ static void format_aperture_json(const sdr_run_result_t *res, char *buf, int buf
 	const noradar_ap_result_t *a = &res->ap;
 	int off = snprintf(
 		buf, (size_t)buf_len,
-		"{\"ok\":%s,\"v\":\"11.0.0\",\"seq\":%" PRIu32 ",\"mode\":\"%s\",\"band\":%u"
+		"{\"ok\":%s,\"v\":\"12.0.0\",\"seq\":%" PRIu32 ",\"mode\":\"%s\",\"band\":%u"
 		",\"elapsed_ms\":%" PRIu32 ",\"ap\":{\"f1\":%ld,\"f2\":%ld,\"p1\":%d,\"p2\":%d"
 		",\"ppb\":%ld,\"g\":%d,\"sp\":\"%u/%u\",\"M\":%u,\"dual\":%u,\"xv\":%u"
 		",\"s1\":%.1f,\"s2\":%.1f,\"c1\":%.1f,\"c2\":%.1f,\"xc\":%.1f"
@@ -3274,7 +3564,7 @@ static void format_presence_json(const sdr_run_result_t *res, char *buf, int buf
 	const nopres_result_t *p = &res->pres;
 	(void)snprintf(
 		buf, (size_t)buf_len,
-		"{\"ok\":%s,\"v\":\"11.0.0\",\"seq\":%" PRIu32 ",\"mode\":\"%s\",\"band\":%u"
+		"{\"ok\":%s,\"v\":\"12.0.0\",\"seq\":%" PRIu32 ",\"mode\":\"%s\",\"band\":%u"
 		",\"elapsed_ms\":%" PRIu32 ",\"pres\":{\"st\":\"%s\",\"ch\":%u,\"g\":%d"
 		",\"t80\":\"%u/%u\",\"th\":[%u,%u,%u],\"td\":[%.1f,%.1f,%.1f]"
 		",\"c40\":%" PRIu32 ",\"fr\":%" PRIu32 ",\"lk\":%u,\"df\":%u"
@@ -3308,7 +3598,7 @@ static void format_dect_json(const sdr_run_result_t *res, char *buf, int buf_len
 	const int nch = d->band_eu ? (int)NODECT_NUM_CH_EU : (int)NODECT_NUM_CH_US;
 	int off = snprintf(
 		buf, (size_t)buf_len,
-		"{\"ok\":%s,\"v\":\"11.0.0\",\"seq\":%" PRIu32 ",\"mode\":\"%s\",\"band\":%u"
+		"{\"ok\":%s,\"v\":\"12.0.0\",\"seq\":%" PRIu32 ",\"mode\":\"%s\",\"band\":%u"
 		",\"elapsed_ms\":%" PRIu32 ",\"dect\":{\"b\":\"%s\",\"g\":%d,\"c16\":%u"
 		",\"c40\":%u,\"lkc\":%u,\"sy\":%" PRIu32 ",\"cr\":%" PRIu32
 		",\"rfp\":%" PRIu32 ",\"pp\":%" PRIu32 ",\"j\":%.1f,\"db\":[",
@@ -3340,7 +3630,7 @@ static void format_btcl_json(const sdr_run_result_t *res, char *buf, int buf_len
 	const nobtcl_run_result_t *b = &res->btcl;
 	int off = snprintf(
 		buf, (size_t)buf_len,
-		"{\"ok\":%s,\"v\":\"11.0.0\",\"seq\":%" PRIu32 ",\"mode\":\"%s\",\"band\":%u"
+		"{\"ok\":%s,\"v\":\"12.0.0\",\"seq\":%" PRIu32 ",\"mode\":\"%s\",\"band\":%u"
 		",\"elapsed_ms\":%" PRIu32 ",\"btcl\":{\"g\":%d,\"c80\":%u,\"sp\":%u,\"c40\":%u"
 		",\"ac\":%" PRIu32 ",\"giac\":%" PRIu32 ",\"liac\":%" PRIu32
 		",\"br\":%" PRIu32 ",\"edr\":%" PRIu32 ",\"id\":%" PRIu32
@@ -3365,7 +3655,7 @@ static void format_gsm_json(const sdr_run_result_t *res, char *buf, int buf_len)
 	const nogsm_run_result_t *g = &res->gsm;
 	int off = snprintf(
 		buf, (size_t)buf_len,
-		"{\"ok\":%s,\"v\":\"11.0.0\",\"seq\":%" PRIu32 ",\"mode\":\"%s\",\"band\":%u"
+		"{\"ok\":%s,\"v\":\"12.0.0\",\"seq\":%" PRIu32 ",\"mode\":\"%s\",\"band\":%u"
 		",\"elapsed_ms\":%" PRIu32 ",\"gsm\":{\"b\":\"%s\",\"g\":%d,\"c16\":%u,\"sc\":%u"
 		",\"fc\":%" PRIu32 ",\"sy\":%" PRIu32 ",\"ok\":%" PRIu32 ",\"pk\":[",
 		res->ok ? "true" : "false", res->seq, sdr_mode_name(res->mode),
@@ -3391,9 +3681,44 @@ static void format_gsm_json(const sdr_run_result_t *res, char *buf, int buf_len)
 	if (off < buf_len - 8) (void)snprintf(buf + off, (size_t)(buf_len - off), "]}}");
 }
 
+static void format_nbiot_json(const sdr_run_result_t *res, char *buf, int buf_len)
+{
+	const nonbiot_run_result_t *nb = &res->nbiot;
+	int off = snprintf(
+		buf, (size_t)buf_len,
+		"{\"ok\":%s,\"v\":\"12.0.0\",\"seq\":%" PRIu32 ",\"mode\":\"%s\",\"band\":%u"
+		",\"elapsed_ms\":%" PRIu32 ",\"nbiot\":{\"b\":%u,\"g\":%d,\"c16\":%u,\"nb\":%u"
+		",\"np\":%" PRIu32 ",\"ns\":%" PRIu32 ",\"ok\":%" PRIu32
+		",\"ra\":%.2f,\"rz\":%.2f,\"nm\":%.2f,\"cd\":[",
+		res->ok ? "true" : "false", res->seq, sdr_mode_name(res->mode),
+		(unsigned)res->band, res->elapsed_ms, (unsigned)nb->band_id, (int)nb->gain,
+		(unsigned)nb->caps_16m, (unsigned)nb->nb_caps,
+		nb->npss_hits, nb->nsss_hits, nb->mib_ok,
+		(double)nb->max_rho_a, (double)nb->max_rho_z, (double)nb->nb_max_mf);
+	for (uint8_t i = 0u; i < nb->n_cands && i < 4u && off < buf_len - 180; i++) {
+		const nonbiot_cand_t *c = &nb->cands[i];
+		off += snprintf(buf + off, (size_t)(buf_len - off), "%s[%" PRIu32 ",%.2f,%.1f]",
+				i ? "," : "", c->f_khz, (double)c->rho_zc, (double)c->snr_db);
+	}
+	if (off < buf_len - 140) off += snprintf(buf + off, (size_t)(buf_len - off), "],\"cl\":[");
+	for (uint8_t i = 0u; i < nb->n_cells && i < 4u && off < buf_len - 48; i++) {
+		const nonbiot_cell_t *c = &nb->cells[i];
+		off += snprintf(buf + off, (size_t)(buf_len - off),
+				"%s[%" PRIu32 ",%u,%u,%u,%u]",
+				i ? "," : "", c->f_khz, (unsigned)c->ncell_id,
+				(unsigned)c->sfn, (unsigned)c->op_mode, (unsigned)c->mib_ok);
+	}
+	if (off < buf_len - 8) (void)snprintf(buf + off, (size_t)(buf_len - off), "]}}");
+}
+
 void sdr_format_result_json(const sdr_run_result_t *res, char *buf, int buf_len)
 {
 	if (buf_len <= 0) return;
+	if (res->nbiot_active) {
+		format_nbiot_json(res, buf, buf_len);
+		append_sd_json_suffix(res, buf, buf_len);
+		return;
+	}
 	if (res->gsm_active) {
 		format_gsm_json(res, buf, buf_len);
 		append_sd_json_suffix(res, buf, buf_len);
@@ -3446,7 +3771,7 @@ void sdr_format_result_json(const sdr_run_result_t *res, char *buf, int buf_len)
 	}
 	int off = snprintf(
 		buf, (size_t)buf_len,
-		"{\"ok\":%s,\"v\":\"11.0.0\",\"seq\":%" PRIu32 ",\"mode\":\"%s\",\"band\":%u"
+		"{\"ok\":%s,\"v\":\"12.0.0\",\"seq\":%" PRIu32 ",\"mode\":\"%s\",\"band\":%u"
 		",\"elapsed_ms\":%" PRIu32 ",\"xtal_ppb\":%" PRId32
 		",\"l24_caps\":%" PRIu32 ",\"l24_pkts\":%" PRIu32
 		",\"nr_pts\":%" PRIu32 ",\"nr_cells\":%" PRIu32 ",\"nr_mib\":%u,\"nr_sib1\":%u"

@@ -82,7 +82,7 @@ static void write_pres_section(FILE *fp, const sdr_run_result_t *res)
 void sdr_dump_pres_json(const sdr_run_result_t *res, const char *app_name, FILE *fp)
 {
 	if (!res || !fp) return;
-	fprintf(fp, "{\"v\":\"11.0.0\",\"app\":\"%s\"", app_name ? app_name : "piranesi-sdr");
+	fprintf(fp, "{\"v\":\"12.0.0\",\"app\":\"%s\"", app_name ? app_name : "piranesi-sdr");
 	write_pres_section(fp, res);
 	(void)fputs("}\n", fp);
 	(void)fflush(fp);
@@ -141,7 +141,7 @@ static void write_dect_section(FILE *fp, const sdr_run_result_t *res)
 void sdr_dump_dect_json(const sdr_run_result_t *res, const char *app_name, FILE *fp)
 {
 	if (!res || !fp) return;
-	fprintf(fp, "{\"v\":\"11.0.0\",\"app\":\"%s\"", app_name ? app_name : "piranesi-sdr");
+	fprintf(fp, "{\"v\":\"12.0.0\",\"app\":\"%s\"", app_name ? app_name : "piranesi-sdr");
 	write_dect_section(fp, res);
 	(void)fputs("}\n", fp);
 	(void)fflush(fp);
@@ -235,10 +235,69 @@ static void write_gsm_section(FILE *fp, const sdr_run_result_t *res)
 	(void)fputs("]}", fp);
 }
 
+static void write_nbiot_section(FILE *fp, const sdr_run_result_t *res)
+{
+	const nonbiot_run_result_t *nb = &res->nbiot;
+	fprintf(fp, ",\"nbiot\":{\"band\":%u,\"g\":%d,\"n_wins\":%u,\"n_bins\":%u"
+		",\"c16\":%u,\"nb\":%u,\"np\":%" PRIu32 ",\"ns\":%" PRIu32 ",\"ok\":%" PRIu32
+		",\"max_ra\":",
+		(unsigned)nb->band_id, (int)nb->gain, (unsigned)nb->n_wins, (unsigned)nb->n_bins,
+		(unsigned)nb->caps_16m, (unsigned)nb->nb_caps,
+		nb->npss_hits, nb->nsss_hits, nb->mib_ok);
+	write_fnum(fp, nb->max_rho_a, 3);
+	(void)fputs(",\"max_rz\":", fp); write_fnum(fp, nb->max_rho_z, 3);
+	(void)fputs(",\"nb_ra\":", fp); write_fnum(fp, nb->nb_max_ra, 3);
+	(void)fputs(",\"nb_mf\":", fp); write_fnum(fp, nb->nb_max_mf, 3);
+	(void)fputs(",\"wins\":[", fp);
+	for (uint8_t i = 0u; i < nb->n_wins && i < SDR_NBIOT_MAX_WINS; i++) {
+		fprintf(fp, "%s%" PRIu32, i ? "," : "", nb->win_lo_khz[i]);
+	}
+	(void)fputs("],\"ch_db\":[", fp);
+	for (uint16_t i = 0u; i < nb->n_bins && i < SDR_NBIOT_MAX_BINS; i++) {
+		fprintf(fp, "%s%.1f", i ? "," : "", (double)nb->ch_db10[i] * 0.1);
+	}
+	(void)fputs("],\"cands\":[", fp);
+	for (uint8_t i = 0u; i < nb->n_cands; i++) {
+		const nonbiot_cand_t *c = &nb->cands[i];
+		fprintf(fp, "%s{\"f\":%" PRIu32 ",\"ra\":", i ? "," : "", c->f_khz);
+		write_fnum(fp, c->rho_auto, 3);
+		(void)fputs(",\"rz\":", fp); write_fnum(fp, c->rho_zc, 3);
+		(void)fputs(",\"snr\":", fp); write_fnum(fp, c->snr_db, 1);
+		(void)fputs(",\"cfo\":", fp); write_fnum(fp, c->cfo_hz, 0);
+		(void)fputc('}', fp);
+	}
+	(void)fputs("],\"cells\":[", fp);
+	for (uint8_t i = 0u; i < nb->n_cells; i++) {
+		const nonbiot_cell_t *c = &nb->cells[i];
+		fprintf(fp, "%s{\"f\":%" PRIu32 ",\"lk\":%u,\"ns\":%u,\"ok\":%u,"
+			"\"pci\":%u,\"nf8\":%u,\"p\":%u,\"r14\":%u,\"sfn\":%u,"
+			"\"hsfn\":%u,\"sib1\":%u,\"tag\":%u,\"ab\":%u,\"op\":%u,\"opp\":%u,\"rn\":",
+			i ? "," : "", c->f_khz, (unsigned)c->npss_locked, (unsigned)c->nsss_found,
+			(unsigned)c->mib_ok, (unsigned)c->ncell_id, (unsigned)c->nf_mod8,
+			(unsigned)c->ports, (unsigned)c->rel14, (unsigned)c->sfn,
+			(unsigned)c->hyper_sfn, (unsigned)c->sched_sib1, (unsigned)c->sys_info_tag,
+			(unsigned)c->ab_enabled, (unsigned)c->op_mode, (unsigned)c->op_param);
+		write_fnum(fp, c->rho_nsss, 3);
+		(void)fputs(",\"snr\":", fp); write_fnum(fp, c->snr_db, 1);
+		(void)fputs(",\"cfo\":", fp); write_fnum(fp, c->cfo_hz, 0);
+		(void)fputc('}', fp);
+	}
+	(void)fputs("]}", fp);
+}
+
+void sdr_dump_nbiot_json(const sdr_run_result_t *res, const char *app_name, FILE *fp)
+{
+	if (!res || !fp) return;
+	fprintf(fp, "{\"v\":\"12.0.0\",\"app\":\"%s\"", app_name ? app_name : "piranesi-sdr");
+	write_nbiot_section(fp, res);
+	(void)fputs("}\n", fp);
+	(void)fflush(fp);
+}
+
 void sdr_dump_gsm_json(const sdr_run_result_t *res, const char *app_name, FILE *fp)
 {
 	if (!res || !fp) return;
-	fprintf(fp, "{\"v\":\"11.0.0\",\"app\":\"%s\"", app_name ? app_name : "piranesi-sdr");
+	fprintf(fp, "{\"v\":\"12.0.0\",\"app\":\"%s\"", app_name ? app_name : "piranesi-sdr");
 	write_gsm_section(fp, res);
 	(void)fputs("}\n", fp);
 	(void)fflush(fp);
@@ -247,7 +306,7 @@ void sdr_dump_gsm_json(const sdr_run_result_t *res, const char *app_name, FILE *
 void sdr_dump_btcl_json(const sdr_run_result_t *res, const char *app_name, FILE *fp)
 {
 	if (!res || !fp) return;
-	fprintf(fp, "{\"v\":\"11.0.0\",\"app\":\"%s\"", app_name ? app_name : "piranesi-sdr");
+	fprintf(fp, "{\"v\":\"12.0.0\",\"app\":\"%s\"", app_name ? app_name : "piranesi-sdr");
 	write_btcl_section(fp, res);
 	(void)fputs("}\n", fp);
 	(void)fflush(fp);
@@ -568,6 +627,7 @@ static void write_other_section(FILE *fp, const sdr_run_result_t *res)
 
 static const char *pick_run_tag(const sdr_run_result_t *res)
 {
+	if (res->nbiot_active) return "nbiot";
 	if (res->gsm_active) return "gsm";
 	if (res->btcl_active) return "btcl";
 	if (res->dect_active) return "dect";
@@ -594,12 +654,13 @@ bool sdr_sd_save_run(const sdr_run_result_t *res, const char *app_name,
 	(void)snprintf(dst_path, sizeof(dst_path), "%s/%s", SDR_SD_DATA_DIR, fname);
 	FILE *fp = fopen(tmp_path, "wb");
 	if (!fp) return false;
-	fprintf(fp, "{\"v\":\"11.0.0\",\"app\":\"%s\",\"seq\":%" PRIu32
+	fprintf(fp, "{\"v\":\"12.0.0\",\"app\":\"%s\",\"seq\":%" PRIu32
 		",\"mode\":\"%s\",\"band\":%u,\"ok\":%s,\"elapsed_ms\":%" PRIu32
 		",\"reason\":\"%s\"",
 		app_name ? app_name : "piranesi-sdr", res->seq, sdr_mode_name(res->mode),
 		(unsigned)res->band, res->ok ? "true" : "false", res->elapsed_ms, res->reason);
-	if (res->gsm_active) write_gsm_section(fp, res);
+	if (res->nbiot_active) write_nbiot_section(fp, res);
+	else if (res->gsm_active) write_gsm_section(fp, res);
 	else if (res->btcl_active) write_btcl_section(fp, res);
 	else if (res->dect_active) write_dect_section(fp, res);
 	else if (res->pres_active) write_pres_section(fp, res);
