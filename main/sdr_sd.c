@@ -369,6 +369,68 @@ static void write_umts_section(FILE *fp, const sdr_run_result_t *res)
 	(void)fputs("]}", fp);
 }
 
+static void write_otdoa_section(FILE *fp, const sdr_run_result_t *res)
+{
+	const nootdoa_run_result_t *o = &res->otdoa;
+	fprintf(fp, ",\"otdoa\":{\"b\":%u,\"g\":%d,\"ppb\":%" PRId32
+		",\"c16\":%u,\"sc\":%u,\"sic\":%" PRIu32 ",\"prs\":%" PRIu32
+		",\"ctrl_sc\":%u,\"ctrl_fc\":%u,\"ctrl_mr\":",
+		(unsigned)o->band_id, (int)o->gain, o->xtal_ppb,
+		(unsigned)o->caps_16m, (unsigned)o->scans, o->sic_unmasked, o->prs_hits,
+		(unsigned)o->ctrl_scans, (unsigned)o->ctrl_false_cells);
+	write_fnum(fp, o->ctrl_max_rho, 3);
+	(void)fputs(",\"mp\":", fp); write_fnum(fp, o->max_pss_rho, 3);
+	(void)fputs(",\"msnr\":", fp); write_fnum(fp, o->max_crs_snr_db, 1);
+	(void)fputs(",\"cells\":[", fp);
+	for (uint8_t i = 0u; i < o->n_cells && i < SDR_OTDOA_MAX_CELLS; i++) {
+		const nootdoa_cell_t *c = &o->cells[i];
+		fprintf(fp, "%s{\"f\":%" PRIu32 ",\"ea\":%" PRIu32 ",\"pci\":%u"
+			",\"n2\":%u,\"n1\":%u,\"tdd\":%u,\"sf\":%u,\"p\":%u,\"prs\":%u,\"toa\":",
+			i ? "," : "", c->rf_khz, c->earfcn, (unsigned)c->pci,
+			(unsigned)c->nid2, (unsigned)c->nid1, (unsigned)c->is_tdd,
+			(unsigned)c->subframe, (unsigned)c->pass_idx, (unsigned)c->prs_detected);
+		write_fnum(fp, c->toa_ns, 1);
+		(void)fputs(",\"rstd\":", fp); write_fnum(fp, c->rstd_ns, 1);
+		(void)fputs(",\"dm\":", fp); write_fnum(fp, c->range_diff_m, 2);
+		(void)fputs(",\"rho\":", fp); write_fnum(fp, c->pss_rho, 3);
+		(void)fputs(",\"sr\":", fp); write_fnum(fp, c->sss_ratio, 2);
+		(void)fputs(",\"snr\":", fp); write_fnum(fp, c->crs_snr_db, 1);
+		(void)fputs(",\"rsrp\":", fp); write_fnum(fp, c->crs_rsrp_rel_db, 1);
+		(void)fputs(",\"sic\":", fp); write_fnum(fp, c->sic_cancel_db, 1);
+		(void)fputs(",\"cfo\":", fp); write_fnum(fp, c->cfo_hz, 0);
+		(void)fputs(",\"ppb\":", fp); write_fnum(fp, c->cfo_ppb, 0);
+		(void)fputs(",\"tau\":", fp); write_fnum(fp, c->tau_rms_ns, 1);
+		(void)fputs(",\"psnr\":", fp); write_fnum(fp, c->prs_snr_db, 1);
+		(void)fputs(",\"pdp\":", fp); write_farr(fp, c->pdp_db, NOOTDOA_PDP_TAPS, 1);
+		(void)fputc('}', fp);
+	}
+	(void)fputs("],\"xband\":[", fp);
+	for (uint8_t i = 0u; i < o->n_xband && i < SDR_OTDOA_MAX_XBAND; i++) {
+		const nootdoa_xband_pair_t *x = &o->xband[i];
+		fprintf(fp, "%s{\"fa\":%" PRIu32 ",\"fb\":%" PRIu32 ",\"pa\":%u,\"pb\":%u"
+			",\"ta\":%u,\"tb\":%u,\"n\":%u,\"rstd\":",
+			i ? "," : "", x->rf_a_khz, x->rf_b_khz, (unsigned)x->pci_a,
+			(unsigned)x->pci_b, (unsigned)x->tdd_a, (unsigned)x->tdd_b, (unsigned)x->n_trials);
+		write_fnum(fp, x->rstd_ns, 1);
+		(void)fputs(",\"std\":", fp); write_fnum(fp, x->rstd_std_ns, 1);
+		(void)fputs(",\"dm\":", fp); write_fnum(fp, x->range_diff_m, 2);
+		(void)fputs(",\"bclos\":", fp); write_fnum(fp, x->best_closure_ns, 1);
+		(void)fputs(",\"mclos\":", fp); write_fnum(fp, x->mean_closure_ns, 1);
+		(void)fputs(",\"bms\":", fp); write_fnum(fp, x->bracket_ms, 2);
+		(void)fputc('}', fp);
+	}
+	(void)fputs("]}", fp);
+}
+
+void sdr_dump_otdoa_json(const sdr_run_result_t *res, const char *app_name, FILE *fp)
+{
+	if (!res || !fp) return;
+	fprintf(fp, "{\"v\":\"15.0.0\",\"app\":\"%s\"", app_name ? app_name : "piranesi-sdr");
+	write_otdoa_section(fp, res);
+	(void)fputs("}\n", fp);
+	(void)fflush(fp);
+}
+
 void sdr_dump_umts_json(const sdr_run_result_t *res, const char *app_name, FILE *fp)
 {
 	if (!res || !fp) return;
@@ -729,6 +791,7 @@ static void write_other_section(FILE *fp, const sdr_run_result_t *res)
 
 static const char *pick_run_tag(const sdr_run_result_t *res)
 {
+	if (res->otdoa_active) return "otdoa";
 	if (res->umts_active) return "umts";
 	if (res->wifi6_active) return "wifi6";
 	if (res->nbiot_active) return "nbiot";
@@ -758,12 +821,13 @@ bool sdr_sd_save_run(const sdr_run_result_t *res, const char *app_name,
 	(void)snprintf(dst_path, sizeof(dst_path), "%s/%s", SDR_SD_DATA_DIR, fname);
 	FILE *fp = fopen(tmp_path, "wb");
 	if (!fp) return false;
-	fprintf(fp, "{\"v\":\"14.0.0\",\"app\":\"%s\",\"seq\":%" PRIu32
+	fprintf(fp, "{\"v\":\"15.0.0\",\"app\":\"%s\",\"seq\":%" PRIu32
 		",\"mode\":\"%s\",\"band\":%u,\"ok\":%s,\"elapsed_ms\":%" PRIu32
 		",\"reason\":\"%s\"",
 		app_name ? app_name : "piranesi-sdr", res->seq, sdr_mode_name(res->mode),
 		(unsigned)res->band, res->ok ? "true" : "false", res->elapsed_ms, res->reason);
-	if (res->umts_active) write_umts_section(fp, res);
+	if (res->otdoa_active) write_otdoa_section(fp, res);
+	else if (res->umts_active) write_umts_section(fp, res);
 	else if (res->wifi6_active) write_wifi6_section(fp, res);
 	else if (res->nbiot_active) write_nbiot_section(fp, res);
 	else if (res->gsm_active) write_gsm_section(fp, res);

@@ -193,9 +193,9 @@ static bool dispatch_cli(char *line)
 		while (*arg == ' ') arg++;
 	}
 	if (line[0] == '\0' || strcmp(line, "help") == 0) {
-		printf("Commands: help | status | selftest | spectrum <f0> <f1> [step] | chronos | radar [band] | aperture [band] | presence [0|1|6|11] | dect [us|eu] [s] | btclassic [s] | wifi6 [0|1|6|11] [s] | umts [b2|b4|b3|b1] [s] | nbiot [b2|b66|b3|b7|all] [s] | gsm [pcs|dcs] [s] | zigbee | 802154 | ble [41|66] | lora24 [elrs|lora|all] | dwell <mhz> <if> <bw> <sf> [s] | nr_scan [band] | droneid | shockburst | sband | dsn | corr <ppb> | sd_apps | sd_load <app.bin> | iq_save <mhz> <16|40|80> | stay | return\n");
+		printf("Commands: help | status | selftest | spectrum <f0> <f1> [step] | chronos | radar [band] | aperture [band] | presence [0|1|6|11] | dect [us|eu] [s] | btclassic [s] | wifi6 [0|1|6|11] [s] | otdoa [b2|b66|b41|b3|all] [s] | umts [b2|b4|b3|b1] [s] | nbiot [b2|b66|b3|b7|all] [s] | gsm [pcs|dcs] [s] | zigbee | 802154 | ble [41|66] | lora24 [elrs|lora|all] | dwell <mhz> <if> <bw> <sf> [s] | nr_scan [band] | droneid | shockburst | sband | dsn | corr <ppb> | sd_apps | sd_load <app.bin> | iq_save <mhz> <16|40|80> | stay | return\n");
 	} else if (strcmp(line, "status") == 0) {
-		printf("[STATUS] %s v14.0.0 sd=%d ready=%d freq=%" PRIu32 " corr=%" PRId32 " lte=%u zig=%" PRIu32 "/%" PRIu32 " ble=%" PRIu32 "/%" PRIu32 " nr=%" PRIu32 "/%" PRIu32
+		printf("[STATUS] %s v15.0.0 sd=%d ready=%d freq=%" PRIu32 " corr=%" PRId32 " lte=%u zig=%" PRIu32 "/%" PRIu32 " ble=%" PRIu32 "/%" PRIu32 " nr=%" PRIu32 "/%" PRIu32
 		       " sib1=%u l24=%" PRIu32 "/%" PRIu32 " did=%" PRIu32 " sb=%" PRIu32 " dsn=%" PRIu32 "\n",
 		       SDR_APP_NAME, sdr_sd_is_mounted() ? 1 : 0, esp_sdr_ready ? 1 : 0, esp_sdr_get_freq(), esp_sdr_get_freq_corr_ppb(),
 		       (unsigned)g_res.lte_n, g_res.zig_sfd, g_res.zig_crc, g_res.ble_crc1m, g_res.ble_crc2m,
@@ -257,6 +257,22 @@ static bool dispatch_cli(char *line)
 		sdr_run_nogsm(b, dl, &g_res);
 		(void)fputs("GSM_JSON=", stdout);
 		sdr_dump_gsm_json(&g_res, SDR_APP_NAME, stdout);
+	} else if (strcmp(line, "otdoa") == 0) {
+		uint16_t b = 0u;
+		int secs = 75;
+		char tok[16] = { 0 };
+		if (arg && arg[0] && sscanf(arg, "%15s %d", tok, &secs) >= 1) {
+			if (strcmp(tok, "b2") == 0) b = 2u;
+			else if (strcmp(tok, "b66") == 0) b = 66u;
+			else if (strcmp(tok, "b41") == 0) b = 41u;
+			else if (strcmp(tok, "b3") == 0) b = 3u;
+		}
+		if (secs < 10) secs = 10;
+		if (secs > 120) secs = 120;
+		const int64_t dl = esp_timer_get_time() + (int64_t)secs * 1000000LL;
+		sdr_run_nootdoa(b, dl, &g_res);
+		(void)fputs("OTDOA_JSON=", stdout);
+		sdr_dump_otdoa_json(&g_res, SDR_APP_NAME, stdout);
 	} else if (strcmp(line, "umts") == 0) {
 		uint16_t b = 2u;
 		int secs = 60;
@@ -451,7 +467,11 @@ static void run_autonomous(uint8_t mode, uint16_t dur_s, uint16_t band, int64_t 
 	} else if (mode == SDR_MODE_NR_SCAN) {
 		sdr_run_nr_scan(band, deadline, &g_res);
 	} else if (mode == SDR_MODE_ALL) {
-		if (band == 2u) {
+		if (band == 0u) {
+			sdr_run_nootdoa(0u, deadline, &g_res);
+		} else if (band == 18u) {
+			sdr_run_nootdoa(3u, deadline, &g_res);
+		} else if (band == 2u) {
 			sdr_run_spectrum(1842u, 2246u, 2u, deadline, &g_res);
 		} else if (band == 7u) {
 			sdr_run_spectrum(2247u, 2651u, 2u, deadline, &g_res);
@@ -512,7 +532,7 @@ void app_main(void)
 		sdr_set_saved_xtal_ppb(saved_ppb);
 	}
 
-	printf("\n[SDR] %s v14.0.0 | slot=%s return=%s sd=%d | mode=%s(%" PRIu8 ") band=%u seq=%" PRIu32 " dur=%us saved_ppb=%ld\n",
+	printf("\n[SDR] %s v15.0.0 | slot=%s return=%s sd=%d | mode=%s(%" PRIu8 ") band=%u seq=%" PRIu32 " dur=%us saved_ppb=%ld\n",
 	       SDR_APP_NAME, running ? running->label : "?", g_return_part ? g_return_part->label : "?",
 	       sdr_sd_is_mounted() ? 1 : 0, sdr_mode_name(mode), mode, (unsigned)band, seq, (unsigned)dur_s, (long)saved_ppb);
 	printf("[SDR] guard=%.32s\n", k_dual_ota_canary);

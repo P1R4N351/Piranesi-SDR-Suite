@@ -1,12 +1,14 @@
 # Piranesi-SDR-Suite
 
-Receive-only dual-OTA ESP32-S3 SDR suite combining **sixteen complete modemless RF pipelines** plus a **canary-gated FAT32 microSD App Vault (`/sdcard/piranesi/apps/`) and lossless RF science data recorder (`/sdcard/piranesi/sdr/`)** — featuring **`NoUMTS v1.0.0`** (the first bare `$5` ESP32-S3 **3GPP TS 25.211/25.212/25.213 3G UMTS / WCDMA `3.84 Mcps` CDMA** receiver — completing all four cellular generations **`2G GSM + 3G UMTS + 4G LTE + NB-IoT + 5G NR`** on one Wi-Fi MCU, **64 days before Canada's March 1, 2027 3G shutdown**, `16.5 KiB`, `0 B` `.bss`, live dual-site `1947.5 MHz` `UARFCN 9737` locks: Home `PSC=476 +16.3 dB`, Workshop `seq=45 PSC=370 +13.2 dB`), **`NoWiFi6 v1.0.0`** (`11.4 KiB`, `0 B` `.bss`, `4/4` live `802.11ax` `HE-SU` incl. `1024-QAM MCS=11`, `0/366` workshop false HE), **`NoNBIoT v1.0.0`** (`15.5 KiB`, `0 B` `.bss`), **`NoGSM v1.0.0`** (`11.5 KiB`, `0 B` `.bss`), **`NoBTClassic v1.0.0`** (`8.3 KiB`, `0 B` `.bss`), **`NoDECT v1.1.0`** (`4.9 KiB`, `0 B` `.bss`), **`NoPresence v1.0.0`**, **`NoAperture` (`NoRadar v1.2.1`)**, **`NoBLE v1.0`**, **`NoChronos v1.1`**, **`No802154 v1.0`**, and an **`810 MHz` live spectrum analyzer (`1842–2651 MHz`)** — in **`598.9 KiB`** (`613,296 B`) with automatic OTA slot return, hard watchdog timer, and interactive USB/UART CLI.
+Receive-only dual-OTA ESP32-S3 SDR suite combining **seventeen complete modemless RF pipelines** plus a **canary-gated FAT32 microSD App Vault (`/sdcard/piranesi/apps/`) and lossless RF science data recorder (`/sdcard/piranesi/sdr/`)** — featuring **`NoOTDOA v1.0.0`** (bare `$5` ESP32-S3 **3GPP TS 36.211 §6.10.4 / TS 36.214 cellular `OTDOA`/`RSTD` positioning & 4-pass co-channel `SIC`** engine, `14.3 KiB`, `0 B` `.bss`, `8/8` host tests, `4/4` Workshop triangle closures **`2.9–12.4 ns` (`0.87–3.72 m`)**, Home closure **`26.2 ns` (`7.85 m`)**, `0/14` B3 controls at both sites), **`NoUMTS v1.0.0`** (the first bare `$5` ESP32-S3 **3GPP TS 25.211/25.212/25.213 3G UMTS / WCDMA `3.84 Mcps` CDMA** receiver — completing all four cellular generations **`2G GSM + 3G UMTS + 4G LTE + NB-IoT + 5G NR`** on one Wi-Fi MCU, **64 days before Canada's March 1, 2027 3G shutdown**, `16.5 KiB`, `0 B` `.bss`, live dual-site `1947.5 MHz` `UARFCN 9737` locks: Home `PSC=476 +16.3 dB`, Workshop `seq=45 PSC=370 +13.2 dB`), **`NoWiFi6 v1.0.0`** (`11.4 KiB`, `0 B` `.bss`, `4/4` live `802.11ax` `HE-SU` incl. `1024-QAM MCS=11`, `0/366` workshop false HE), **`NoNBIoT v1.0.0`** (`15.5 KiB`, `0 B` `.bss`), **`NoGSM v1.0.0`** (`11.5 KiB`, `0 B` `.bss`), **`NoBTClassic v1.0.0`** (`8.3 KiB`, `0 B` `.bss`), **`NoDECT v1.1.0`** (`4.9 KiB`, `0 B` `.bss`), **`NoPresence v1.0.0`**, **`NoAperture` (`NoRadar v1.2.1`)**, **`NoBLE v1.0`**, **`NoChronos v1.1`**, **`No802154 v1.0`**, and an **`810 MHz` live spectrum analyzer (`1842–2651 MHz`)** — in **`619.4 KiB`** (`634,256 B`) with automatic OTA slot return, hard watchdog timer, and interactive USB/UART CLI.
 
-> See **[SHOWCASE.md](SHOWCASE.md)** for full live hardware measurements across **`804/804` cumulative live `80 MS/s` spans (`100.0%`: `454` Watcher + `350` M5StickS3)**, **`46/46` Watcher dual-OTA auto-returns** (`0` CB trips on `v6–v14`), 14 publication-grade 300-DPI figures, live `NoUMTS v1.0` (`fig14`), live `NoWiFi6 v1.0` (`fig13`), live `NoNBIoT v1.0` (`fig12`), live `NoGSM v1.0` (`fig11`), live `NoBTClassic v1.0` (`fig10`), live `NoDECT v1.1` (`fig9`), live `NoPresence` + empty-room control (`fig8`), live `NoAperture` `dual_lock=1` (`seq=35`), live `NoBLE` (`53` CRC-24 1M), SD App Vault & Delta #27 canary rejection proof, and honest nulls.
+> See **[SHOWCASE.md](SHOWCASE.md)** for full live hardware measurements across **`804/804` cumulative live `80 MS/s` spans (`100.0%`: `454` Watcher + `350` M5StickS3)**, **`48/48` Watcher dual-OTA auto-returns** (`0` CB trips on `v6–v15`), 15 publication-grade 300-DPI figures, live `NoOTDOA v1.0` (`fig15`), live `NoUMTS v1.0` (`fig14`), live `NoWiFi6 v1.0` (`fig13`), live `NoNBIoT v1.0` (`fig12`), live `NoGSM v1.0` (`fig11`), live `NoBTClassic v1.0` (`fig10`), live `NoDECT v1.1` (`fig9`), live `NoPresence` + empty-room control (`fig8`), live `NoAperture` `dual_lock=1` (`seq=35`), live `NoBLE` (`53` CRC-24 1M), SD App Vault & Delta #27 canary rejection proof, and honest nulls.
 
-![NoUMTS v1.0 Live Dual-Site 3G UMTS / WCDMA (3.84 Mcps) on Bare ESP32-S3 (v14.0.0)](docs/figures/fig14_noumts_3g_wcdma_live.png)
+![NoOTDOA v1.0 Bare ESP32-S3 Cross-Band LTE OTDOA/RSTD & 4-Pass Co-Channel SIC (v15.0.0)](docs/figures/fig15_nootdoa_sic_rstd_live.png)
 
-## Integrated Frontiers (`v14.0.0`, all receive-only)
+## Integrated Frontiers (`v15.0.0`, all receive-only)
+
+0. **`NoOTDOA v1.0.0` (`all` `band=0|18` | CLI `otdoa [b2|b66|b41|b3|all] [s]`)** — Pure-software **3GPP TS 36.211 §6.10.4 / TS 36.214 LTE `OTDOA`/`RSTD` positioning & 4-pass co-channel `SIC`** engine ([`P1R4N351/NoOTDOA v1.0.0`](https://github.com/P1R4N351/NoOTDOA), **`14,631 B`, `0 B` `.bss`, zero `malloc`, `<= 60` lines/fn, zero unbounded `while` loops; `NOOTDOA_RX_ONLY=1`; public PHY timing/positioning only, zero `MCC/MNC/TAC/CellID/IMSI/TMSI/RNTI` or coordinates**). Orthogonal CRS-guided `H_crs_62` SIC (preserving same-`N_ID_2` co-channel neighbors), Hamming-50 25-PRB CRS IFFT (`10.85 ns/bin` = `3.25 m/bin`), `TS 36.211 §6.10.4` PRS detector, and `A->B->A` ping-pong `sp.t0` cross-band `RSTD` brackets with drift-only clock closure. **Host `-Werror`: `8/8` PASS (`P10 bad=0`). Live dual-site: Workshop `seq=47` (`62.9 s`, `2,640 B` SD, 5 carriers `PCI=94/415`, `PCI 94->94` `-4.0 ± 7.1 ns`, `PCI 415` FDD↔TDD `667.5 MHz` `-16.1 ± 1.0 ns`, `4/4` triangle closures `+2.9 / -5.0 / -12.4 / -4.5 ns`); Home `M5StickS3` (3 carriers `PCI=156/193`, `PCI 156->156` `+23.7 ± 1.6 ns`, triangle closure `26.2 ns`); B3 DCS control `0/14` at both sites.** *(Scientific disclosures: `c·RSTD = Δd + c·RTD(B,A)`; `~67 ns` Hamming-50 `tau_rms` floor; multi-cell `sic_unmasked`, NLOS leading-edge recovery, and PRS detection are host-synthetic verified only.)*
 
 1. **`NoUMTS v1.0.0` (`lora24_all` `band=2|7` | CLI `umts [b2|b4|b3|b1] [s]`)** — Pure-software **3GPP TS 25.211 / 25.212 / 25.213 3G UMTS / WCDMA (`3.84 Mcps` FDD)** receiver ([`P1R4N351/NoUMTS v1.0.0`](https://github.com/P1R4N351/NoUMTS), **`16,885 B`, `0 B` `.bss`, zero `malloc`, `<= 60` lines/fn; `NOUMTS_RX_ONLY=1`; public PHY sync/pilot/timing only, zero `MCC/MNC/LAC/RAC/CellID/IMSI/TMSI/voice/SMS`**). Official ETSI V18.0.0 `64×15` SSC Table 4, GF(2) Gold LFSR jump, exact Fig 14 Antenna-2 CPICH + STTD-invariant CFO + closed-form `(h1, h2)` separation, exact `0x11Du/0x1AFu` `K=9` Viterbi + reverse-order `CRC-16`, and TS 25.211 §5.3.3.3.1 Alamouti STTD P-CCPCH extractor with cross-slot CFO phase derotation. **Host `-Werror`: `8/8` PASS (`P10_FN_LEN_CHECK bad=0`, incl. `TEST 8` `PSC=476 STTD=1 SFN=1784 pt=3 374/540`). Live dual-site `1947.5 MHz` (`UARFCN 9737`, `sttd=0`): Home (`M5StickS3`) `PSC=476 (grp=59)`, `Ec/Io=-7.8 dB`, `CPICH SNR=+16.3 dB`, `tau=58.0 ns`, `IRAM+O3` `dt=8.96 ms` (`212/540` bits, `3/3` sweeps `lk=10/10`, honest `bch=0`); Workshop (`Watcher seq=45`, `42.0 s`, `2,292 B` SD) `PSC=370 (grp=46)`, `Ec/Io=-10.9 dB`, `CPICH SNR=+13.2 dB`, `CFO=+707 Hz (+0.36 ppm)`, `rx=12`, `tau=110.7 ns`, `0` false candidates. Controls: B4 AWS `0` locks (Home + `seq=44`), B3 DCS `0/28` P-SCH (`max_p=7.7 dB`).**
 
@@ -46,7 +48,7 @@ Receive-only dual-OTA ESP32-S3 SDR suite combining **sixteen complete modemless 
 - `job_magic` (`0x53445231`) is immediately disarmed to `0`; hard `esp_timer` watchdog (`duration_s + 5 s`) guarantees return.
 - Full strict RFC-8259 records write to `/sdcard/piranesi/sdr/seq_<NNNNN>_*.json` + `manifest.ndjson`; `<= 1,024 B` summaries echo `seq` in NVS.
 
-## Build & Prebuilt `v14.0.0` Binaries (ESP-IDF v6.1.1)
+## Build & Prebuilt `v15.0.0` Binaries (ESP-IDF v6.1.1)
 
 ```sh
 source /path/to/esp-idf-v6.1.1/export.sh
@@ -62,10 +64,10 @@ idf.py -B build-s-suite -DSDR_BOARD=m5sticks3 -DSDR_APP_PROFILE=suite -DIDF_TARG
 
 | Artifact | Size | OTA Free | SHA-256 | `no_tx` / Canary |
 |---|---:|---:|---|---|
-| `piranesi-sdr-watcher-v14.0.0.bin` | `613,296 B` (`0x95bb0`) | `90.3%` | `5f4de2b06863a16b73ba2137f14ab9f3f7a7b8fabecaba60dc76efaa21eef981` | `PASS` / `OK` |
-| `piranesi-ble-watcher-v14.0.0.bin` | `612,992 B` (`0x95a80`) | `90.3%` | `f0e1816f9cb13595452f1d564a991dfecc493ae4324d154e49550b3aca73d7bd` | `PASS` / `OK` |
-| `piranesi-radar-watcher-v14.0.0.bin` | `613,056 B` (`0x95ac0`) | `90.3%` | `77549751eb18d16eab202f1dfeee4e38f781f91112bff46a54c286738a5d5a47` | `PASS` / `OK` |
-| `piranesi-sdr-sticks3-v14.0.0.bin` | `499,504 B` (`0x79f30`) | `84.1%` | `4c782e40b6c826102da966164b2ec60c8d12d361f0411e5f417b24a14d60f2c2` | `PASS` / `OK` |
+| `piranesi-sdr-watcher-v15.0.0.bin` | `634,256 B` (`0x9ad90`) | `89.9%` | `888d3a1ef28a8022902121e69609c6e1e4fb1aa6bedca7d98e2b917f545217c3` | `PASS` / `OK` |
+| `piranesi-ble-watcher-v15.0.0.bin` | `633,952 B` (`0x9ac60`) | `89.9%` | `afad5698d4997f99fb4fec3639c2ec3ab0a76551d21230c1a5a4f68d9cd03211` | `PASS` / `OK` |
+| `piranesi-radar-watcher-v15.0.0.bin` | `634,000 B` (`0x9ac90`) | `89.9%` | `eab50dc06ed2e610514a8fefdbff1f0d1db91e49f036bdfea078c145eb92f4ec` | `PASS` / `OK` |
+| `piranesi-sdr-sticks3-v15.0.0.bin` | `520,192 B` (`0x7f000`) | `83.5%` | `f3d8fc4ff97cd7e0e933b3719a5dcf7910865e194a6d6d3b7a34f1afb0b06a30` | `PASS` / `OK` |
 
 ## Host Unit Tests
 
@@ -75,6 +77,7 @@ cc -std=c11 -O2 -Wall -Wextra -Werror -o /tmp/test_sd tests/test_sdr_sd_model.c 
 
 ## Standalone Repos & Upstream PRs
 
+- [`P1R4N351/NoOTDOA`](https://github.com/P1R4N351/NoOTDOA) (`v1.0.0`)
 - [`P1R4N351/NoUMTS`](https://github.com/P1R4N351/NoUMTS) (`v1.0.0`)
 - [`P1R4N351/NoWiFi6`](https://github.com/P1R4N351/NoWiFi6) (`v1.0.0`)
 - [`P1R4N351/NoNBIoT`](https://github.com/P1R4N351/NoNBIoT) (`v1.0.0`)

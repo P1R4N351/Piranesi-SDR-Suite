@@ -33,6 +33,7 @@
 #include "noble.h"
 #include "nopresence.h"
 #include "noradar.h"
+#include "nootdoa.h"
 #include "nr_pdcch_pdsch.h"
 #include "nr_ssb.h"
 #include "sb_phy.h"
@@ -3907,6 +3908,399 @@ void sdr_run_noumts(uint16_t band, int64_t deadline_us, sdr_run_result_t *res)
 	       (double)u->max_psch_db, (unsigned)u->n_cells);
 }
 
+/* ---- NoOTDOA v1.0.0: 3GPP TS 36.211 §6.10.4 OTDOA/RSTD & 4-pass SIC ---- */
+
+static uint8_t otdoa_band_idx(uint32_t rf_khz)
+{
+	if (rf_khz >= 2496000u) return 2u; /* B41/B7 */
+	if (rf_khz >= 2100000u) return 0u; /* B66 */
+	return 1u;                         /* B2 */
+}
+
+static int otdoa_cap_one(uint32_t *dst, uint64_t at_cyc, uint32_t wait_us, uint64_t *t0_out)
+{
+	struct esp_sdr_rx_span sp = { 0 };
+	int rc = esp_sdr_rx_capture_span_at(ESP_SDR_RATE_16MSPS, ESP_SDR_RX_SPAN_MAX,
+					    at_cyc, wait_us, NULL, NULL, &sp);
+	if (rc != 0 && at_cyc != 0ULL) {
+		memset(&sp, 0, sizeof(sp));
+		rc = esp_sdr_rx_capture_span_at(ESP_SDR_RATE_16MSPS, ESP_SDR_RX_SPAN_MAX,
+						0u, 0u, NULL, NULL, &sp);
+	}
+	if (rc != 0 || sp.count < 16384u) return 0;
+	const uint32_t n = (sp.count < ESP_SDR_RX_SPAN_MAX) ? sp.count : ESP_SDR_RX_SPAN_MAX;
+	esp_sdr_rx_span_copy(&sp, 0u, n, dst);
+	if (t0_out) *t0_out = sp.t0;
+	return (int)n;
+}
+
+static int otdoa_cap_pair(uint32_t rf_khz, int gain, uint32_t *b0, uint32_t *b1,
+			  uint64_t *t0_a, uint64_t *t0_b, int *n0, int *n1, float *lo_off)
+{
+	const int trc = esp_sdr_set_freq_khz(rf_khz);
+	if (trc != 0 && trc != -ERANGE) return 0;
+	(void)esp_sdr_rx_set_gain(gain);
+	(void)esp_sdr_rx_set_lpf(ESP_SDR_RX_LPF_AUTO);
+	vTaskDelay(pdMS_TO_TICKS(2));
+	if (lo_off) *lo_off = -(float)esp_sdr_get_lo_residual_hz();
+	*t0_a = 0ULL; *t0_b = 0ULL;
+	*n0 = otdoa_cap_one(b0, 0ULL, 0u, t0_a);
+	if (*n0 <= 0) return 0;
+	const uint64_t target = *t0_a + 1800000ULL; /* +7.5 ms = +2.5 ms mod 5.0 ms */
+	const int64_t lead_us = (int64_t)(target - sdr_cycles64()) / 240LL - 1000LL;
+	if (lead_us > 0) sdr_sleep_us((uint32_t)lead_us);
+	*n1 = otdoa_cap_one(b1, target, 4000u, t0_b);
+	return (*n0 > 0 ? 1 : 0) + (*n1 > 0 ? 1 : 0);
+}
+
+static void otdoa_maybe_lock_xtal(nootdoa_run_result_t *o, const nootdoa_cell_t *c)
+{
+	const int32_t cur_ppb = esp_sdr_get_freq_corr_ppb();
+	if (c->crs_snr_db < 14.0f || c->sss_ratio < 1.8f) return;
+	if (cur_ppb != 0 && fabsf(c->cfo_hz) <= 4000.0f) return;
+	const int32_t new_ppb = cfo_to_ppb(cur_ppb, c->cfo_hz, (int32_t)c->rf_khz);
+	if (labs(new_ppb) <= 30000 && labs(new_ppb - cur_ppb) > 150) {
+		(void)esp_sdr_set_freq_corr_ppb(new_ppb);
+		sdr_save_xtal_ppb(new_ppb);
+		o->xtal_ppb = new_ppb;
+	}
+}
+
+static void otdoa_record_cell(nootdoa_run_result_t *o, const nootdoa_cell_t *c)
+{
+	if (c->pss_rho > o->max_pss_rho) o->max_pss_rho = c->pss_rho;
+	if (c->crs_snr_db > o->max_crs_snr_db) o->max_crs_snr_db = c->crs_snr_db;
+	for (uint8_t i = 0u; i < o->n_cells; i++) {
+		if (o->cells[i].rf_khz == c->rf_khz && o->cells[i].pci == c->pci) {
+			if (c->crs_snr_db > o->cells[i].crs_snr_db) o->cells[i] = *c;
+			return;
+		}
+	}
+	if (o->n_cells < SDR_OTDOA_MAX_CELLS) {
+		o->cells[o->n_cells++] = *c;
+		if (c->pass_idx > 0u) o->sic_unmasked++;
+		if (c->prs_detected) o->prs_hits++;
+	} else {
+		uint8_t low = 0u;
+		for (uint8_t i = 1u; i < o->n_cells; i++) {
+			if (o->cells[i].crs_snr_db < o->cells[low].crs_snr_db) low = i;
+		}
+		if (c->crs_snr_db > o->cells[low].crs_snr_db) o->cells[low] = *c;
+	}
+}
+
+static void otdoa_scan_carrier(nootdoa_ws_t *ws, uint32_t *b0, uint32_t *b1,
+			       uint32_t rf_khz, int gain, bool is_ctrl,
+			       nootdoa_run_result_t *o)
+{
+	uint64_t t0 = 0ULL, t1 = 0ULL;
+	int n0 = 0, n1 = 0;
+	float lo_off = 0.0f;
+	const int nc = otdoa_cap_pair(rf_khz, gain, b0, b1, &t0, &t1, &n0, &n1, &lo_off);
+	o->caps_16m = (uint16_t)(o->caps_16m + (uint16_t)nc);
+	const float cfo_hint = (esp_sdr_get_freq_corr_ppb() != 0) ? 12.0f : 0.0f;
+	uint32_t *bufs[2] = { b0, b1 };
+	const int ns[2] = { n0, n1 };
+	for (int s = 0; s < 2; s++) {
+		if (ns[s] <= 0) continue;
+		nootdoa_scan_out_t so;
+		const int nf = nootdoa_scan_16m(ws, bufs[s], ns[s], rf_khz, 0u, lo_off, cfo_hint, &so);
+		if (is_ctrl) {
+			o->ctrl_scans++;
+			if (nf > 0) o->ctrl_false_cells = (uint16_t)(o->ctrl_false_cells + (uint16_t)nf);
+			for (uint8_t k = 0u; k < so.n_cells; k++) {
+				if (so.cells[k].pss_rho > o->ctrl_max_rho) o->ctrl_max_rho = so.cells[k].pss_rho;
+			}
+			continue;
+		}
+		o->scans++;
+		for (uint8_t k = 0u; k < so.n_cells; k++) {
+			otdoa_record_cell(o, &so.cells[k]);
+			otdoa_maybe_lock_xtal(o, &so.cells[k]);
+		}
+	}
+}
+
+static uint8_t otdoa_pick_anchors(const nootdoa_run_result_t *o, const int band_g[3],
+				  nootdoa_cell_t out_c[4], int out_g[4])
+{
+	uint8_t na = 0u;
+	/* Pass 1: strongest cell from each distinct band (B66, B2, B41/7). */
+	for (uint8_t bi = 0u; bi < 3u && na < 4u; bi++) {
+		int best = -1;
+		for (uint8_t i = 0u; i < o->n_cells; i++) {
+			if (otdoa_band_idx(o->cells[i].rf_khz) != bi) continue;
+			if (best < 0 || o->cells[i].crs_snr_db > o->cells[best].crs_snr_db) best = (int)i;
+		}
+		if (best >= 0) { out_c[na] = o->cells[best]; out_g[na] = band_g[bi]; na++; }
+	}
+	/* Pass 2: fill up to 4 anchors with strongest remaining distinct rf_khz. */
+	for (uint8_t pass = 0u; pass < 4u && na < 4u; pass++) {
+		int best = -1;
+		for (uint8_t i = 0u; i < o->n_cells; i++) {
+			bool dup = false;
+			for (uint8_t k = 0u; k < na; k++) {
+				if (out_c[k].rf_khz == o->cells[i].rf_khz) { dup = true; break; }
+			}
+			if (dup) continue;
+			if (best < 0 || o->cells[i].crs_snr_db > o->cells[best].crs_snr_db) best = (int)i;
+		}
+		if (best < 0) break;
+		out_c[na] = o->cells[best];
+		out_g[na] = band_g[otdoa_band_idx(o->cells[best].rf_khz)];
+		na++;
+	}
+	return na;
+}
+
+static bool otdoa_find_pci_leg(nootdoa_ws_t *ws, uint32_t *b0, int n0, uint64_t t0,
+			       uint32_t *b1, int n1, uint64_t t1, uint32_t rf_khz,
+			       float lo_off, uint16_t pci, uint64_t *t_out, float *sf_toa_out)
+{
+	const float cfo_hint = (esp_sdr_get_freq_corr_ppb() != 0) ? 12.0f : 0.0f;
+	uint32_t *bufs[2] = { b0, b1 };
+	const int ns[2] = { n0, n1 };
+	const uint64_t ts[2] = { t0, t1 };
+	for (int s = 0; s < 2; s++) {
+		if (ns[s] <= 0) continue;
+		nootdoa_scan_out_t so;
+		if (nootdoa_scan_16m(ws, bufs[s], ns[s], rf_khz, 0u, lo_off, cfo_hint, &so) <= 0) continue;
+		for (uint8_t k = 0u; k < so.n_cells; k++) {
+			if (so.cells[k].pci == pci) {
+				*t_out = ts[s];
+				*sf_toa_out = nootdoa_sf_toa_ns(&so.cells[k]);
+				return true;
+			}
+		}
+	}
+	return false;
+}
+
+static void otdoa_sort_f(float *a, int n)
+{
+	for (int i = 1; i < n; i++) {
+		const float v = a[i];
+		int pos = i;
+		for (int j = i - 1; j >= 0 && a[j] > v; j--) {
+			a[j + 1] = a[j];
+			pos = j;
+		}
+		a[pos] = v;
+	}
+}
+
+static void otdoa_summarize_pair(const nootdoa_cell_t *ca, const nootdoa_cell_t *cb,
+				 float *rstds, const float *closs, const float *brks,
+				 int nt, nootdoa_xband_pair_t *xp)
+{
+	const float ref_r = rstds[0];
+	float rsum = 0.0f, csum = 0.0f, bsum = 0.0f, best_c = closs[0];
+	for (int i = 0; i < nt; i++) {
+		float dr = rstds[i] - ref_r;
+		if (dr > 2500000.0f) dr -= 5000000.0f;
+		if (dr < -2500000.0f) dr += 5000000.0f;
+		rstds[i] = ref_r + dr;
+		rsum += rstds[i]; csum += fabsf(closs[i]); bsum += brks[i];
+		if (fabsf(closs[i]) < fabsf(best_c)) best_c = closs[i];
+	}
+	const float rmean = rsum / (float)nt;
+	float rvar = 0.0f;
+	for (int i = 0; i < nt; i++) { const float d = rstds[i] - rmean; rvar += d * d; }
+	otdoa_sort_f(rstds, nt);
+	float rmed = (nt & 1) ? rstds[nt / 2] : 0.5f * (rstds[nt / 2 - 1] + rstds[nt / 2]);
+	if (rmed > 2500000.0f) rmed -= 5000000.0f;
+	if (rmed < -2500000.0f) rmed += 5000000.0f;
+	memset(xp, 0, sizeof(*xp));
+	xp->rf_a_khz = ca->rf_khz; xp->rf_b_khz = cb->rf_khz;
+	xp->pci_a = ca->pci; xp->pci_b = cb->pci;
+	xp->tdd_a = ca->is_tdd; xp->tdd_b = cb->is_tdd;
+	xp->n_trials = (uint8_t)nt;
+	xp->rstd_ns = rmed;
+	xp->rstd_std_ns = (nt > 1) ? sqrtf(rvar / (float)(nt - 1)) : 0.0f;
+	xp->range_diff_m = xp->rstd_ns * NOOTDOA_C_M_PER_NS;
+	xp->best_closure_ns = best_c;
+	xp->mean_closure_ns = csum / (float)nt;
+	xp->bracket_ms = bsum / (float)nt;
+}
+
+static void otdoa_recount_cells(nootdoa_run_result_t *o)
+{
+	uint32_t sic = 0u, prs = 0u;
+	for (uint8_t i = 0u; i < o->n_cells; i++) {
+		if (o->cells[i].pass_idx > 0u) sic++;
+		if (o->cells[i].prs_detected) prs++;
+	}
+	o->sic_unmasked = sic;
+	o->prs_hits = prs;
+}
+
+static bool otdoa_run_pair(nootdoa_ws_t *ws, uint32_t *sp6[6], const nootdoa_cell_t *ca,
+			   int ga, const nootdoa_cell_t *cb, int gb, int64_t stop_us,
+			   nootdoa_run_result_t *o, nootdoa_xband_pair_t *xp)
+{
+	float rstds[6] = { 0 }, closs[6] = { 0 }, brks[6] = { 0 };
+	int nt = 0;
+	for (int tr = 0; tr < 6 && esp_timer_get_time() < stop_us; tr++) {
+		uint64_t ta1[2], tb[2], ta2[2];
+		int na1[2] = { 0 }, nb[2] = { 0 }, na2[2] = { 0 };
+		float loa1 = 0.0f, lob = 0.0f, loa2 = 0.0f;
+		const int c1 = otdoa_cap_pair(ca->rf_khz, ga, sp6[0], sp6[1], &ta1[0], &ta1[1], &na1[0], &na1[1], &loa1);
+		const int c2 = otdoa_cap_pair(cb->rf_khz, gb, sp6[2], sp6[3], &tb[0], &tb[1], &nb[0], &nb[1], &lob);
+		const int c3 = otdoa_cap_pair(ca->rf_khz, ga, sp6[4], sp6[5], &ta2[0], &ta2[1], &na2[0], &na2[1], &loa2);
+		o->caps_16m = (uint16_t)(o->caps_16m + (uint16_t)(c1 + c2 + c3));
+		uint64_t t_a1 = 0ULL, t_b = 0ULL, t_a2 = 0ULL;
+		float toa_a1 = 0.0f, toa_b = 0.0f, toa_a2 = 0.0f;
+		if (!otdoa_find_pci_leg(ws, sp6[0], na1[0], ta1[0], sp6[1], na1[1], ta1[1],
+					ca->rf_khz, loa1, ca->pci, &t_a1, &toa_a1)) continue;
+		if (!otdoa_find_pci_leg(ws, sp6[2], nb[0], tb[0], sp6[3], nb[1], tb[1],
+					cb->rf_khz, lob, cb->pci, &t_b, &toa_b)) continue;
+		if (!otdoa_find_pci_leg(ws, sp6[4], na2[0], ta2[0], sp6[5], na2[1], ta2[1],
+					ca->rf_khz, loa2, ca->pci, &t_a2, &toa_a2)) continue;
+		const nootdoa_xband_res_t xr = nootdoa_xband_rstd(
+			t_a1, toa_a1, t_b, toa_b, t_a2, toa_a2, 240.0, (float)esp_sdr_get_freq_corr_ppb());
+		if (xr.valid) {
+			rstds[nt] = xr.xband_rstd_ns;
+			closs[nt] = xr.closure_err_ns;
+			brks[nt] = xr.bracket_ms;
+			nt++;
+		}
+		vTaskDelay(1);
+	}
+	if (nt == 0) return false;
+	otdoa_summarize_pair(ca, cb, rstds, closs, brks, nt, xp);
+	return true;
+}
+
+static int otdoa_init_band_gains(uint16_t band_id, int band_g[3])
+{
+	static const uint32_t mid[3] = { 2145u, 1960u, 2605u };
+	for (int i = 0; i < 3; i++) {
+		if (band_id == 66u && i != 0) { band_g[i] = 48; continue; }
+		if (band_id == 2u && i != 1) { band_g[i] = 48; continue; }
+		if (band_id == 41u && i != 2) { band_g[i] = 48; continue; }
+		if (band_id == 3u) { band_g[i] = 48; continue; }
+		int g = lock_optimal_rx_gain(mid[i], ESP_SDR_RX_LPF_AUTO, NULL);
+		if (g < 40) g = 40;
+		if (g > 54) g = 54;
+		band_g[i] = g;
+	}
+	return (band_id == 2u) ? band_g[1] : (band_id == 41u) ? band_g[2] : band_g[0];
+}
+
+static void otdoa_phase_a(nootdoa_ws_t *ws, uint32_t *b0, uint32_t *b1,
+			  uint16_t band_id, const int band_g[3], int64_t pA_end,
+			  nootdoa_run_result_t *o)
+{
+	static const uint32_t b66_c[24] = {
+		2132500u, 2162500u, 2167000u, 2117500u, 2125000u, 2145000u, 2155000u, 2112500u,
+		2115000u, 2120000u, 2122500u, 2127500u, 2130000u, 2135000u, 2137500u, 2140000u,
+		2142500u, 2150000u, 2152500u, 2160000u, 2165000u, 2170000u, 2172500u, 2175000u
+	};
+	static const uint32_t b2_c[19] = {
+		1937500u, 1972500u, 1975000u, 1940000u, 1952500u, 1962500u, 1982500u, 1932500u,
+		1935000u, 1942500u, 1945000u, 1950000u, 1955000u, 1957500u, 1965000u, 1967500u,
+		1977500u, 1985000u, 1987500u
+	};
+	static const uint32_t b41_c[14] = {
+		2605000u, 2625000u, 2635000u, 2555000u, 2575000u, 2595000u, 2505000u, 2525000u,
+		2585000u, 2610000u, 2615000u, 2630000u, 2640000u, 2645000u
+	};
+	const uint32_t *lists[3] = { b66_c, b2_c, b41_c };
+	const int lens[3] = { 24, 19, 14 };
+	const int max_len = 24;
+	for (int idx = 0; idx < max_len && esp_timer_get_time() < pA_end; idx++) {
+		for (int bi = 0; bi < 3 && esp_timer_get_time() < pA_end; bi++) {
+			if (band_id == 66u && bi != 0) continue;
+			if (band_id == 2u && bi != 1) continue;
+			if (band_id == 41u && bi != 2) continue;
+			if (idx >= lens[bi]) continue;
+			otdoa_scan_carrier(ws, b0, b1, lists[bi][idx], band_g[bi], false, o);
+			vTaskDelay(1);
+		}
+	}
+}
+
+static void otdoa_phase_b(nootdoa_ws_t *ws, uint32_t *b0, uint32_t *b1,
+			  const int band_g[3], int64_t pB_end, nootdoa_run_result_t *o)
+{
+	nootdoa_cell_t anc[4];
+	int ag[4] = { 48, 48, 48, 48 };
+	const uint8_t na = otdoa_pick_anchors(o, band_g, anc, ag);
+	if (na < 2u) return;
+	uint32_t *sp6[6] = { b0, b1, NULL, NULL, NULL, NULL };
+	const size_t sp_bytes = (size_t)ESP_SDR_RX_SPAN_MAX * sizeof(uint32_t);
+	for (int k = 2; k < 6; k++) sp6[k] = (uint32_t *)alloc_prefer_psram(sp_bytes);
+	if (sp6[2] && sp6[3] && sp6[4] && sp6[5]) {
+		for (uint8_t i = 0u; i < na && o->n_xband < SDR_OTDOA_MAX_XBAND && esp_timer_get_time() < pB_end; i++) {
+			for (uint8_t j = (uint8_t)(i + 1u); j < na && o->n_xband < SDR_OTDOA_MAX_XBAND && esp_timer_get_time() < pB_end; j++) {
+				nootdoa_xband_pair_t xp;
+				if (otdoa_run_pair(ws, sp6, &anc[i], ag[i], &anc[j], ag[j], pB_end, o, &xp)) {
+					o->xband[o->n_xband++] = xp;
+				}
+			}
+		}
+	}
+	for (int k = 2; k < 6; k++) free(sp6[k]);
+}
+
+void sdr_run_nootdoa(uint16_t band, int64_t deadline_us, sdr_run_result_t *res)
+{
+	if (!sdr_radio_ensure_init()) {
+		strncpy(res->reason, "otdoa_init_fail", sizeof(res->reason) - 1);
+		return;
+	}
+	const size_t sp_bytes = (size_t)(ESP_SDR_RX_SPAN_MAX + 64U) * sizeof(uint32_t);
+	nootdoa_ws_t *ws = (nootdoa_ws_t *)alloc_prefer_psram(sizeof(*ws));
+	uint32_t *b0 = (uint32_t *)alloc_prefer_psram(sp_bytes);
+	uint32_t *b1 = (uint32_t *)alloc_prefer_psram(sp_bytes);
+	if (!ws || !b0 || !b1) {
+		free(b1); free(b0); free(ws);
+		strncpy(res->reason, "otdoa_oom", sizeof(res->reason) - 1);
+		return;
+	}
+	nootdoa_init(ws);
+	nootdoa_run_result_t *o = &res->otdoa;
+	memset(o, 0, sizeof(*o));
+	res->otdoa_active = 1u;
+	o->band_id = (band == 2u || band == 66u || band == 41u || band == 3u) ? band : 0u;
+	o->xtal_ppb = esp_sdr_get_freq_corr_ppb();
+	o->max_crs_snr_db = -99.0f;
+
+	int band_g[3] = { 48, 48, 48 };
+	o->gain = (int16_t)otdoa_init_band_gains(o->band_id, band_g);
+	const int64_t now = esp_timer_get_time();
+	const int64_t stop = (deadline_us > now + 1000000LL) ? (deadline_us - 1000000LL) : (now + 70000000LL);
+	const int64_t pA_end = (o->band_id == 3u) ? now : (now + ((stop - now) * 55LL) / 100LL);
+	const int64_t pB_end = (o->band_id == 3u) ? now : (now + ((stop - now) * 85LL) / 100LL);
+
+	if (o->band_id != 3u) {
+		otdoa_phase_a(ws, b0, b1, o->band_id, band_g, pA_end, o);
+		otdoa_recount_cells(o);
+		otdoa_phase_b(ws, b0, b1, band_g, pB_end, o);
+	}
+	if (o->band_id == 0u || o->band_id == 3u) {
+		int cg = lock_optimal_rx_gain(1860u, ESP_SDR_RX_LPF_AUTO, NULL);
+		if (cg < 40) cg = 40;
+		if (cg > 54) cg = 54;
+		if (o->band_id == 3u) o->gain = (int16_t)cg;
+		static const uint32_t b3_c[7] = { 1845000u, 1850000u, 1855000u, 1860000u, 1865000u, 1870000u, 1875000u };
+		for (int i = 0; i < 7 && esp_timer_get_time() < stop; i++) {
+			otdoa_scan_carrier(ws, b0, b1, b3_c[i], cg, true, o);
+			vTaskDelay(1);
+		}
+	}
+	(void)esp_sdr_rx_set_gain(ESP_SDR_RX_GAIN_AUTO);
+	(void)esp_sdr_rx_set_lpf(ESP_SDR_RX_LPF_AUTO);
+	free(b1); free(b0); free(ws);
+	res->xtal_ppb = o->xtal_ppb;
+	res->ok = (o->caps_16m > 0u) || res->ok;
+	printf("[NOOTDOA] Done: b=%u g=%d ppb=%" PRId32 " c16=%u sc=%u nc=%u sic=%" PRIu32
+	       " prs=%" PRIu32 " xb=%u ctrl=%u/%u\n",
+	       (unsigned)o->band_id, (int)o->gain, o->xtal_ppb, (unsigned)o->caps_16m,
+	       (unsigned)o->scans, (unsigned)o->n_cells, o->sic_unmasked, o->prs_hits,
+	       (unsigned)o->n_xband, (unsigned)o->ctrl_false_cells, (unsigned)o->ctrl_scans);
+}
+
 /* ---- Compact NVS JSON Formatters (< 1024 B) ---- */
 
 static void format_spectrum_json(const sdr_run_result_t *res, char *buf, int buf_len)
@@ -4355,9 +4749,50 @@ static void format_umts_json(const sdr_run_result_t *res, char *buf, int buf_len
 	if (off < buf_len - 8) (void)snprintf(buf + off, (size_t)(buf_len - off), "]}}");
 }
 
+static void format_otdoa_json(const sdr_run_result_t *res, char *buf, int buf_len)
+{
+	const nootdoa_run_result_t *o = &res->otdoa;
+	int off = snprintf(
+		buf, (size_t)buf_len,
+		"{\"ok\":%s,\"v\":\"15.0.0\",\"seq\":%" PRIu32 ",\"mode\":\"%s\",\"band\":%u"
+		",\"elapsed_ms\":%" PRIu32 ",\"ot\":{\"b\":%u,\"g\":%d,\"ppb\":%" PRId32
+		",\"c16\":%u,\"sc\":%u,\"sic\":%" PRIu32 ",\"prs\":%" PRIu32
+		",\"cf\":%u,\"cs\":%u,\"cl\":[",
+		res->ok ? "true" : "false", res->seq, sdr_mode_name(res->mode),
+		(unsigned)res->band, res->elapsed_ms, (unsigned)o->band_id, (int)o->gain,
+		o->xtal_ppb, (unsigned)o->caps_16m, (unsigned)o->scans,
+		o->sic_unmasked, o->prs_hits, (unsigned)o->ctrl_false_cells, (unsigned)o->ctrl_scans);
+	for (uint8_t i = 0u; i < o->n_cells && i < 6u && off < buf_len - 180; i++) {
+		const nootdoa_cell_t *c = &o->cells[i];
+		off += snprintf(buf + off, (size_t)(buf_len - off),
+				"%s[%" PRIu32 ",%u,%u,%u,%.1f,%.1f,%.1f,%u]",
+				i ? "," : "", c->rf_khz, (unsigned)c->pci, (unsigned)c->is_tdd,
+				(unsigned)c->pass_idx, (double)sdr_clamp_finite_db(c->crs_snr_db),
+				(double)(isfinite(c->sic_cancel_db) ? c->sic_cancel_db : 0.0f),
+				(double)(isfinite(c->rstd_ns) ? c->rstd_ns : 0.0f),
+				(unsigned)c->prs_detected);
+	}
+	if (off < buf_len - 120) off += snprintf(buf + off, (size_t)(buf_len - off), "],\"xb\":[");
+	for (uint8_t i = 0u; i < o->n_xband && i < 4u && off < buf_len - 56; i++) {
+		const nootdoa_xband_pair_t *x = &o->xband[i];
+		off += snprintf(buf + off, (size_t)(buf_len - off),
+				"%s[%u,%u,%.0f,%.1f,%u]",
+				i ? "," : "", (unsigned)x->pci_a, (unsigned)x->pci_b,
+				(double)(isfinite(x->rstd_ns) ? x->rstd_ns : 0.0f),
+				(double)(isfinite(x->best_closure_ns) ? x->best_closure_ns : 0.0f),
+				(unsigned)x->n_trials);
+	}
+	if (off < buf_len - 8) (void)snprintf(buf + off, (size_t)(buf_len - off), "]}}");
+}
+
 void sdr_format_result_json(const sdr_run_result_t *res, char *buf, int buf_len)
 {
 	if (buf_len <= 0) return;
+	if (res->otdoa_active) {
+		format_otdoa_json(res, buf, buf_len);
+		append_sd_json_suffix(res, buf, buf_len);
+		return;
+	}
 	if (res->umts_active) {
 		format_umts_json(res, buf, buf_len);
 		append_sd_json_suffix(res, buf, buf_len);

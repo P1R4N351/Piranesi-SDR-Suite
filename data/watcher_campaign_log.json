@@ -1,27 +1,27 @@
 {
   "schema": "piranesi.sdr-campaign/v12",
-  "firmware_version": "14.0.0",
-  "ota_sweeps_completed": 45,
-  "ota_auto_returns": 46,
+  "firmware_version": "15.0.0",
+  "ota_sweeps_completed": 47,
+  "ota_auto_returns": 48,
   "circuit_breaker_trips": 0,
   "builds": {
     "sensecap_watcher": {
-      "bin": "piranesi-sdr-watcher-v14.0.0.bin",
-      "bin_bytes": 613296,
-      "bin_hex": "0x95bb0",
+      "bin": "piranesi-sdr-watcher-v15.0.0.bin",
+      "bin_bytes": 634256,
+      "bin_hex": "0x9ad90",
       "ota_slot_bytes": 6291456,
-      "free_pct": 90.3,
-      "sha256": "5f4de2b06863a16b73ba2137f14ab9f3f7a7b8fabecaba60dc76efaa21eef981",
+      "free_pct": 89.9,
+      "sha256": "888d3a1ef28a8022902121e69609c6e1e4fb1aa6bedca7d98e2b917f545217c3",
       "no_tx_cmake": "PASS",
       "canary_guard": "OK"
     },
     "m5sticks3": {
-      "bin": "piranesi-sdr-sticks3-v14.0.0.bin",
-      "bin_bytes": 499504,
-      "bin_hex": "0x79f30",
+      "bin": "piranesi-sdr-sticks3-v15.0.0.bin",
+      "bin_bytes": 520192,
+      "bin_hex": "0x7f000",
       "ota_slot_bytes": 3145728,
-      "free_pct": 84.1,
-      "sha256": "4c782e40b6c826102da966164b2ec60c8d12d361f0411e5f417b24a14d60f2c2",
+      "free_pct": 83.5,
+      "sha256": "f3d8fc4ff97cd7e0e933b3719a5dcf7910865e194a6d6d3b7a34f1afb0b06a30",
       "no_tx_cmake": "PASS",
       "canary_guard": "OK"
     }
@@ -2176,6 +2176,242 @@
         ]
       },
       "note": "v14.0.0-final Band II PCS-1900; live 1947.5 MHz PSC=370 (sttd=0, +13.2 dB, Ec/Io=-10.9 dB, CFO=+707 Hz, rx=12, 0 false candidates)."
+    },
+    {
+      "ok": true,
+      "v": "15.0.0",
+      "seq": 46,
+      "mode": "all",
+      "band": 0,
+      "elapsed_ms": 55271,
+      "sd_file": "seq_00046_otdoa.json",
+      "sd_bytes": 2713,
+      "ot": {
+        "b": 0,
+        "g": 52,
+        "ppb": -5539,
+        "c16": 308,
+        "sc": 114,
+        "sic": 0,
+        "prs": 0,
+        "cf": 0,
+        "cs": 14,
+        "cl": [
+          [
+            2132500,
+            94,
+            0,
+            0,
+            28.3,
+            46.6,
+            0.0,
+            0
+          ],
+          [
+            1937500,
+            415,
+            0,
+            0,
+            27.0,
+            17.3,
+            0.0,
+            0
+          ],
+          [
+            2605000,
+            415,
+            1,
+            0,
+            27.2,
+            33.2,
+            0.0,
+            0
+          ],
+          [
+            2162500,
+            94,
+            0,
+            0,
+            26.0,
+            28.8,
+            0.0,
+            0
+          ],
+          [
+            2120000,
+            415,
+            0,
+            0,
+            25.4,
+            26.8,
+            0.0,
+            0
+          ]
+        ],
+        "xb": [
+          [
+            94,
+            415,
+            1358717.9,
+            -59.5,
+            2
+          ],
+          [
+            94,
+            415,
+            -1466361.5,
+            -56.7,
+            3
+          ],
+          [
+            94,
+            94,
+            1398813.6,
+            -39.9,
+            4
+          ],
+          [
+            415,
+            415,
+            -1466825.6,
+            -59.5,
+            1
+          ],
+          [
+            415,
+            94,
+            -1467400.4,
+            -56.8,
+            3
+          ],
+          [
+            415,
+            94,
+            1795351.1,
+            -38.8,
+            4
+          ]
+        ]
+      },
+      "note": "v15.0.0 pre-fix ta_interp ablation: 5 cells locked (PCI 94/415 + new 2120.0 MHz PCI=415), B3 control 0/14, closure -38.8..-59.5 ns; odd-n_hf interpolation injected +/-1.47 ms artifact."
+    },
+    {
+      "ok": true,
+      "v": "15.0.0",
+      "seq": 47,
+      "mode": "all",
+      "band": 0,
+      "elapsed_ms": 62939,
+      "sd_file": "seq_00047_otdoa.json",
+      "sd_bytes": 2640,
+      "ot": {
+        "b": 0,
+        "g": 52,
+        "ppb": -5539,
+        "c16": 344,
+        "sc": 114,
+        "sic": 0,
+        "prs": 0,
+        "cf": 0,
+        "cs": 14,
+        "cl": [
+          [
+            2132500,
+            94,
+            0,
+            0,
+            28.1,
+            39.0,
+            0.0,
+            0
+          ],
+          [
+            1937500,
+            415,
+            0,
+            0,
+            27.0,
+            24.2,
+            0.0,
+            0
+          ],
+          [
+            2605000,
+            415,
+            1,
+            0,
+            28.0,
+            42.4,
+            0.0,
+            0
+          ],
+          [
+            2162500,
+            94,
+            0,
+            0,
+            26.7,
+            29.6,
+            0.0,
+            0
+          ],
+          [
+            2120000,
+            415,
+            0,
+            0,
+            23.0,
+            35.2,
+            0.0,
+            0
+          ]
+        ],
+        "xb": [
+          [
+            94,
+            415,
+            565.4,
+            -39.8,
+            4
+          ],
+          [
+            94,
+            415,
+            546.4,
+            -59.1,
+            3
+          ],
+          [
+            94,
+            94,
+            -4.0,
+            -39.7,
+            3
+          ],
+          [
+            415,
+            415,
+            -16.1,
+            -58.0,
+            2
+          ],
+          [
+            415,
+            94,
+            -574.4,
+            -37.8,
+            4
+          ],
+          [
+            415,
+            94,
+            -562.8,
+            -38.5,
+            2
+          ]
+        ]
+      },
+      "note": "v15.0.0 final ta_interp fix: 5 cells locked (PCI 94/415), B3 control 0/14, PCI=94 co-located -4.0 ns, PCI=415 FDD<->TDD -16.1 ns, 4/4 triangle closures +2.9/-5.0/-12.4/-4.5 ns (0.87-3.72 m)."
     }
   ],
   "ota_sweeps_attempted": 43,
@@ -2846,11 +3082,11 @@
       "resp_fap": 1.0
     }
   ],
-  "suite_version": "13.0.0",
-  "phy_stacks_count": 15,
+  "suite_version": "15.0.0",
+  "phy_stacks_count": 17,
   "watcher_80m_spans_ok": "454/454",
   "sticks3_80m_spans_ok": "350/350",
-  "watcher_dual_ota_auto_returns": "43/43",
+  "watcher_dual_ota_auto_returns": 48,
   "builds_v9": {
     "idf_version": "v6.1.1",
     "no_tx_check": "PASS 4/4",
@@ -3934,5 +4170,212 @@
     "runner_cli_sd_text_rodata_bytes": 90725,
     "runner_cli_sd_text_rodata_kib": 88.6,
     "runner_cli_sd_bss_bytes": 25999
+  },
+  "builds_v15": {
+    "sensecap_watcher_suite": {
+      "bin": "piranesi-sdr-watcher-v15.0.0.bin",
+      "bin_bytes": 634256,
+      "bin_hex": "0x9ad90",
+      "ota_slot_bytes": 6291456,
+      "free_pct": 89.9,
+      "sha256": "888d3a1ef28a8022902121e69609c6e1e4fb1aa6bedca7d98e2b917f545217c3",
+      "no_tx_cmake": "PASS",
+      "canary_guard": "OK"
+    },
+    "sensecap_watcher_ble": {
+      "bin": "piranesi-ble-watcher-v15.0.0.bin",
+      "bin_bytes": 633952,
+      "bin_hex": "0x9ac60",
+      "ota_slot_bytes": 6291456,
+      "free_pct": 89.9,
+      "sha256": "afad5698d4997f99fb4fec3639c2ec3ab0a76551d21230c1a5a4f68d9cd03211",
+      "no_tx_cmake": "PASS",
+      "canary_guard": "OK"
+    },
+    "sensecap_watcher_radar": {
+      "bin": "piranesi-radar-watcher-v15.0.0.bin",
+      "bin_bytes": 634000,
+      "bin_hex": "0x9ac90",
+      "ota_slot_bytes": 6291456,
+      "free_pct": 89.9,
+      "sha256": "eab50dc06ed2e610514a8fefdbff1f0d1db91e49f036bdfea078c145eb92f4ec",
+      "no_tx_cmake": "PASS",
+      "canary_guard": "OK"
+    },
+    "m5sticks3_suite": {
+      "bin": "piranesi-sdr-sticks3-v15.0.0.bin",
+      "bin_bytes": 520192,
+      "bin_hex": "0x7f000",
+      "ota_slot_bytes": 3145728,
+      "free_pct": 83.5,
+      "sha256": "f3d8fc4ff97cd7e0e933b3719a5dcf7910865e194a6d6d3b7a34f1afb0b06a30",
+      "no_tx_cmake": "PASS",
+      "canary_guard": "OK"
+    }
+  },
+  "object_sizes_watcher_v15": {
+    "objects": {
+      "app_main.c.obj": {
+        "text": 8297,
+        "data": 0,
+        "bss": 28321
+      },
+      "ccsds/ccsds_phy.c.obj": {
+        "text": 2497,
+        "data": 0,
+        "bss": 0
+      },
+      "ccsds/ccsds_tables.c.obj": {
+        "text": 974,
+        "data": 0,
+        "bss": 0
+      },
+      "droneid/droneid_phy.c.obj": {
+        "text": 8096,
+        "data": 0,
+        "bss": 0
+      },
+      "droneid/droneid_tables.c.obj": {
+        "text": 3233,
+        "data": 0,
+        "bss": 0
+      },
+      "dsn/dsn_phy.c.obj": {
+        "text": 4116,
+        "data": 0,
+        "bss": 0
+      },
+      "dsn/dsn_rs.c.obj": {
+        "text": 3046,
+        "data": 0,
+        "bss": 0
+      },
+      "lora24/lora24_phy.c.obj": {
+        "text": 7030,
+        "data": 0,
+        "bss": 0
+      },
+      "lora24/lora24_tables.c.obj": {
+        "text": 2075,
+        "data": 0,
+        "bss": 0
+      },
+      "no802154/no802154_phy.c.obj": {
+        "text": 6704,
+        "data": 0,
+        "bss": 0
+      },
+      "noble/noble_phy.c.obj": {
+        "text": 7096,
+        "data": 0,
+        "bss": 0
+      },
+      "nobtclassic/nobtclassic.c.obj": {
+        "text": 8544,
+        "data": 0,
+        "bss": 0
+      },
+      "nodect/nodect.c.obj": {
+        "text": 5040,
+        "data": 0,
+        "bss": 0
+      },
+      "nogsm/nogsm.c.obj": {
+        "text": 11733,
+        "data": 0,
+        "bss": 0
+      },
+      "nonbiot/nonbiot.c.obj": {
+        "text": 15857,
+        "data": 0,
+        "bss": 0
+      },
+      "nootdoa/nootdoa.c.obj": {
+        "text": 14631,
+        "data": 0,
+        "bss": 0
+      },
+      "nopresence/nopresence.c.obj": {
+        "text": 10738,
+        "data": 0,
+        "bss": 0
+      },
+      "noradar/noradar_lte.c.obj": {
+        "text": 13283,
+        "data": 0,
+        "bss": 0
+      },
+      "noradar/noradar_pbr.c.obj": {
+        "text": 17064,
+        "data": 0,
+        "bss": 0
+      },
+      "noumts/noumts.c.obj": {
+        "text": 16885,
+        "data": 0,
+        "bss": 0
+      },
+      "nowifi6/nowifi6.c.obj": {
+        "text": 11685,
+        "data": 0,
+        "bss": 0
+      },
+      "sdr_nr/nr_ldpc.c.obj": {
+        "text": 3621,
+        "data": 0,
+        "bss": 0
+      },
+      "sdr_nr/nr_pdcch_pdsch.c.obj": {
+        "text": 8034,
+        "data": 0,
+        "bss": 0
+      },
+      "sdr_nr/nr_polar.c.obj": {
+        "text": 3356,
+        "data": 0,
+        "bss": 0
+      },
+      "sdr_nr/nr_sib1.c.obj": {
+        "text": 1130,
+        "data": 0,
+        "bss": 0
+      },
+      "sdr_nr/nr_ssb.c.obj": {
+        "text": 11235,
+        "data": 0,
+        "bss": 131
+      },
+      "sdr_nr/nr_tables.c.obj": {
+        "text": 9142,
+        "data": 0,
+        "bss": 0
+      },
+      "sdr_runner.c.obj": {
+        "text": 71906,
+        "data": 0,
+        "bss": 8
+      },
+      "sdr_sd.c.obj": {
+        "text": 18602,
+        "data": 0,
+        "bss": 6
+      },
+      "shockburst/sb_phy.c.obj": {
+        "text": 3772,
+        "data": 0,
+        "bss": 0
+      },
+      "shockburst/sb_tables.c.obj": {
+        "text": 1183,
+        "data": 0,
+        "bss": 0
+      }
+    },
+    "seventeen_phy_stacks_total_text_rodata_bytes": 211800,
+    "seventeen_phy_stacks_total_text_rodata_kib": 206.84,
+    "seventeen_phy_stacks_total_bss_bytes": 131,
+    "runner_cli_sd_text_rodata_bytes": 98805,
+    "runner_cli_sd_text_rodata_kib": 96.49,
+    "runner_cli_sd_bss_bytes": 28335
   }
 }

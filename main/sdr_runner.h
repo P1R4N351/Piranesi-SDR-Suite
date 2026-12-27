@@ -19,6 +19,7 @@
 #include "nonbiot.h"
 #include "nopresence.h"
 #include "noradar.h"
+#include "nootdoa.h"
 #include "noumts.h"
 #include "nowifi6.h"
 
@@ -41,6 +42,43 @@
 #define SDR_WIFI6_MAX_FRAMES 24U
 #define SDR_UMTS_MAX_BINS    300U
 #define SDR_UMTS_MAX_CELLS   8U
+#define SDR_OTDOA_MAX_CELLS  16U
+#define SDR_OTDOA_MAX_XBAND  6U
+
+typedef struct {
+	uint32_t rf_a_khz;
+	uint32_t rf_b_khz;
+	uint16_t pci_a;
+	uint16_t pci_b;
+	uint8_t tdd_a;
+	uint8_t tdd_b;
+	uint8_t n_trials;
+	float rstd_ns;
+	float rstd_std_ns;
+	float range_diff_m;
+	float best_closure_ns;
+	float mean_closure_ns;
+	float bracket_ms;
+} nootdoa_xband_pair_t;
+
+typedef struct {
+	uint16_t band_id;
+	int16_t gain;
+	int32_t xtal_ppb;
+	uint16_t caps_16m;
+	uint16_t scans;
+	uint16_t ctrl_scans;
+	uint16_t ctrl_false_cells;
+	uint32_t sic_unmasked;
+	uint32_t prs_hits;
+	float max_pss_rho;
+	float max_crs_snr_db;
+	float ctrl_max_rho;
+	uint8_t n_cells;
+	uint8_t n_xband;
+	nootdoa_cell_t cells[SDR_OTDOA_MAX_CELLS];
+	nootdoa_xband_pair_t xband[SDR_OTDOA_MAX_XBAND];
+} nootdoa_run_result_t;
 
 typedef struct {
 	uint16_t band_id;
@@ -393,6 +431,9 @@ typedef struct {
 	/* NoUMTS 16 MS/s 3G WCDMA/UMTS (3.84 Mcps) cell search + BCH receiver */
 	uint8_t umts_active;
 	noumts_run_result_t umts;
+	/* NoOTDOA 16 MS/s LTE OTDOA/RSTD positioning & 4-pass co-channel SIC */
+	uint8_t otdoa_active;
+	nootdoa_run_result_t otdoa;
 	/* microSD lossless persistence metadata */
 	uint8_t sd_saved;
 	uint32_t sd_bytes;
@@ -413,6 +454,7 @@ void sdr_run_nogsm(uint16_t band, int64_t deadline_us, sdr_run_result_t *res);
 void sdr_run_nonbiot(uint16_t band, int64_t deadline_us, sdr_run_result_t *res);
 void sdr_run_nowifi6(uint16_t ch, int64_t deadline_us, sdr_run_result_t *res);
 void sdr_run_noumts(uint16_t band, int64_t deadline_us, sdr_run_result_t *res);
+void sdr_run_nootdoa(uint16_t band, int64_t deadline_us, sdr_run_result_t *res);
 void sdr_run_noaperture(uint16_t band, int64_t deadline_us, sdr_run_result_t *res);
 void sdr_run_lora24(uint8_t mode, int64_t deadline_us, sdr_run_result_t *res);
 void sdr_run_lora24_dwell(uint32_t mhz, int32_t if_khz, int bw_khz, int sf, int secs,

@@ -674,7 +674,7 @@ def plot_fig5_noble(noble: dict) -> None:
 
 
 def plot_fig6_footprint_ablations(camp: dict) -> None:
-    objs = camp["object_sizes_watcher_v14"]["objects"]
+    objs = camp["object_sizes_watcher_v15"]["objects"]
 
     def sum_prefix(prefix: str) -> int:
         return sum(v["text"] + v["data"] for k, v in objs.items() if k.startswith(prefix))
@@ -685,6 +685,7 @@ def plot_fig6_footprint_ablations(camp: dict) -> None:
         ("NoRadar v1.2.1 + NoAperture\n(LTE + 40M PBR + 80M CLEAN)", sum_prefix("noradar/"), PINK),
         ("NoUMTS v1.0\n(3G WCDMA + STTD + RAKE)", sum_prefix("noumts/"), "#60a5fa"),
         ("NoNBIoT v1.0\n(60-ch 16M NPSS+NSSS+MIB)", sum_prefix("nonbiot/"), "#a5f3fc"),
+        ("NoOTDOA v1.0\n(LTE OTDOA/RSTD + 4-Pass SIC)", sum_prefix("nootdoa/"), "#f9a8d4"),
         ("NoGSM v1.0\n(75-ARFCN 16M FCCH+SCH)", sum_prefix("nogsm/"), "#f778ba"),
         ("NoWiFi6 v1.0\n(802.11ax HE + 80M Tri-Ch)", sum_prefix("nowifi6/"), "#7ee787"),
         ("NoDroneID\n(OFDM + Turbo BCJR)", sum_prefix("droneid/"), GREEN),
@@ -700,10 +701,10 @@ def plot_fig6_footprint_ablations(camp: dict) -> None:
     ]
     groups.sort(key=lambda g: g[1])
 
-    fig, axes = plt.subplots(1, 3, figsize=(16.0, 7.05), gridspec_kw={"width_ratios": [1.58, 1.25, 0.92]})
-    fig.subplots_adjust(left=0.165, right=0.98, top=0.77, bottom=0.15, wspace=0.30)
+    fig, axes = plt.subplots(1, 3, figsize=(16.2, 7.35), gridspec_kw={"width_ratios": [1.58, 1.25, 0.92]})
+    fig.subplots_adjust(left=0.17, right=0.98, top=0.77, bottom=0.15, wspace=0.30)
 
-    # Panel A: 16 PHY stacks + runner + SD vault code size
+    # Panel A: 17 PHY stacks + runner + SD vault code size
     ax = axes[0]
     names = [g[0] for g in groups]
     kbs = [g[1] / 1024.0 for g in groups]
@@ -711,10 +712,10 @@ def plot_fig6_footprint_ablations(camp: dict) -> None:
     y = np.arange(len(names))
     bars = ax.barh(y, kbs, height=0.68, color=cols, edgecolor=BG, linewidth=0.9)
     ax.set_yticks(y)
-    ax.set_yticklabels(names, fontsize=5.2)
+    ax.set_yticklabels(names, fontsize=5.0)
     ax.set_xlabel(".text + .rodata (KiB)")
-    dsp_total = camp["object_sizes_watcher_v14"]["sixteen_phy_stacks_total_text_rodata_bytes"]
-    ax.set_title(f"A. Sixteen Receive-Only PHY Stacks\n({dsp_total/1024:.1f} KiB DSP · 131 B .bss)", fontsize=9.8, fontweight="bold", pad=10)
+    dsp_total = camp["object_sizes_watcher_v15"]["seventeen_phy_stacks_total_text_rodata_bytes"]
+    ax.set_title(f"A. Seventeen Receive-Only PHY Stacks\n({dsp_total/1024:.1f} KiB DSP · 131 B .bss)", fontsize=9.8, fontweight="bold", pad=10)
     ax.set_xlim(0, max(kbs) * 1.38)
     ax.grid(True, axis="x", alpha=0.6)
     for bar, val in zip(bars, kbs):
@@ -792,13 +793,13 @@ def plot_fig6_footprint_ablations(camp: dict) -> None:
                 ha="center", va="bottom", fontsize=6.5, fontweight="bold", color=FG)
 
     fig.suptitle(
-        "Piranesi-SDR-Suite v14.0.0: Sixteen PHY Stacks + SD Vault in 598.9 KiB & Empirical Ablations",
-        x=0.05, y=0.955, ha="left", fontsize=13.2, fontweight="bold", color=FG,
+        "Piranesi-SDR-Suite v15.0.0: Seventeen PHY Stacks + SD Vault in 619.4 KiB & Empirical Ablations",
+        x=0.05, y=0.955, ha="left", fontsize=13.0, fontweight="bold", color=FG,
     )
     fig.text(
         0.05, 0.885,
-        "46/46 Watcher dual-OTA auto-returns (0 CB trips v6-v14) · 804/804 live 80 MS/s spans (100%) · "
-        "NoUMTS v1.0 (16.5 KiB, 0 B .bss, live dual-site 1947.5 MHz 3G WCDMA locks: PSC 476 & 370)",
+        "48/48 Watcher dual-OTA auto-returns (0 CB trips v6-v15) · 804/804 live 80 MS/s spans (100%) · "
+        "NoOTDOA v1.0 (14.3 KiB, 0 B .bss, 2.9 ns Workshop & 26.2 ns Home cross-band triangle closure)",
         fontsize=7.9, color=MUTED,
     )
 
@@ -1973,6 +1974,141 @@ def plot_fig14_noumts(umts_doc: dict) -> None:
     print("Wrote", out)
 
 
+def plot_fig15_nootdoa(otdoa_doc: dict) -> None:
+    home = otdoa_doc["live_captures"]["home_all_final"]["otdoa"]
+    wk47 = otdoa_doc["live_captures"]["workshop_seq47_final"]["telemetry"]["otdoa"]
+    wk46 = otdoa_doc["live_captures"]["workshop_seq46_prefix"]["telemetry"]["otdoa"]
+    theo = np.array(otdoa_doc["theoretical_hamming50_pdp_db"], dtype=float)
+
+    fig, (ax1, ax2, ax3) = plt.subplots(
+        1, 3, figsize=(17.6, 6.45), gridspec_kw={"width_ratios": [1.32, 1.15, 1.18]}
+    )
+    fig.subplots_adjust(left=0.048, right=0.985, top=0.77, bottom=0.185, wspace=0.25)
+
+    # Panel A: Dual-site cell locks (CRS SNR + serving-cell SIC cancellation) + B3 control
+    labels = []
+    snrs = []
+    sics = []
+    for c in home["cells"]:
+        du = "TDD" if c["tdd"] else "FDD"
+        labels.append(f"H {c['f']/1000:.1f}\nPCI {c['pci']} {du}")
+        snrs.append(c["snr"])
+        sics.append(c["sic"])
+    for c in wk47["cells"]:
+        du = "TDD" if c["tdd"] else "FDD"
+        labels.append(f"W {c['f']/1000:.1f}\nPCI {c['pci']} {du}")
+        snrs.append(c["snr"])
+        sics.append(c["sic"])
+    labels.append("H+W B3\nCtrl (0/28)")
+    snrs.append(0.0)
+    sics.append(0.0)
+
+    x = np.arange(len(labels))
+    w = 0.38
+    b1 = ax1.bar(x - w / 2, snrs, width=w, color=CYAN, edgecolor=BG, lw=0.7, label="25-PRB CRS SNR (dB)")
+    b2 = ax1.bar(x + w / 2, sics, width=w, color=PINK, edgecolor=BG, lw=0.7, label="Serving-Cell SIC Cancel (dB)")
+    ax1.axvline(2.5, color="#30363d", ls="--", lw=0.9)
+    ax1.axvline(7.5, color="#30363d", ls="--", lw=0.9)
+    for bar, v in zip(b1, snrs):
+        if v > 0:
+            ax1.text(bar.get_x() + bar.get_width() / 2, v + 0.6, f"{v:.0f}", ha="center", va="bottom", fontsize=5.1, color=CYAN, fontweight="bold")
+    for bar, v in zip(b2, sics):
+        if v > 0:
+            ax1.text(bar.get_x() + bar.get_width() / 2, v + 0.6, f"{v:.0f}", ha="center", va="bottom", fontsize=5.1, color=PINK, fontweight="bold")
+    ax1.text(1.0, 46.8, "Home (M5StickS3)", ha="center", va="center", fontsize=6.0, color=MUTED, fontweight="bold")
+    ax1.text(5.0, 46.8, "Workshop (Watcher seq=47)", ha="center", va="center", fontsize=6.0, color=MUTED, fontweight="bold")
+    ax1.text(0.015, 0.975, "0 ghost cells · 0/14 B3 false/site · Host-only: multi-cell SIC unmask, NLOS, PRS",
+             transform=ax1.transAxes, ha="left", va="top", fontsize=4.95, color=TEAL,
+             bbox=dict(boxstyle="round,pad=0.22", facecolor=BG, edgecolor=TEAL, alpha=0.92))
+    ax1.set_xticks(x)
+    ax1.set_xticklabels(labels, fontsize=5.0, rotation=24, ha="right")
+    ax1.set_ylim(0, 58.5)
+    ax1.set_ylabel("SNR / Cancellation (dB)")
+    ax1.set_title("A. Dual-Site Multi-Band Locks & SIC\n(16 MS/s Raw 10-bit IQ · 0 Ghosts)", fontsize=9.3, fontweight="bold", pad=10)
+    ax1.grid(True, axis="y", alpha=0.55)
+    ax1.legend(loc="upper right", frameon=True, facecolor=BG, edgecolor="#30363d", fontsize=5.5)
+
+    # Panel B: 25-PRB CRS PDP vs theoretical Hamming-50 impulse
+    delays_ns = np.arange(16) * 3.0 * 10.8506944
+    h156 = next(c for c in home["cells"] if c["f"] == 1937500)
+    h193 = next(c for c in home["cells"] if c["pci"] == 193)
+    w415_tdd = next(c for c in wk47["cells"] if c["tdd"] == 1)
+    w94 = next(c for c in wk47["cells"] if c["f"] == 2132500)
+
+    ax2.plot(delays_ns, theo, "--", color=MUTED, lw=1.45, label="Hamming-50 impulse (~67 ns floor)")
+    ax2.plot(delays_ns, h156["pdp"], "-o", color=CYAN, ms=3.8, lw=1.4, label=f"H 1937.5 PCI 156 (tau={h156['tau']:.1f} ns)")
+    ax2.plot(delays_ns, h193["pdp"], "-^", color=AMBER, ms=4.2, lw=1.6, label=f"H 2162.5 PCI 193 (tau={h193['tau']:.1f} ns, ~54 ns excess)")
+    ax2.plot(delays_ns, w94["pdp"], "-s", color=GREEN, ms=3.5, lw=1.35, label=f"W 2132.5 PCI 94 (tau={w94['tau']:.1f} ns)")
+    ax2.plot(delays_ns, w415_tdd["pdp"], "-d", color=PINK, ms=3.6, lw=1.35, label=f"W 2605.0 PCI 415 TDD (tau={w415_tdd['tau']:.1f} ns)")
+    ax2.set_xlim(-12, 505)
+    ax2.set_ylim(-44.0, 3.0)
+    ax2.set_xlabel("Relative Delay (ns, 10.85 ns/bin = 3.25 m/bin)")
+    ax2.set_ylabel("Normalized CRS Power (dB)")
+    ax2.set_title("B. 25-PRB (4.5 MHz) CRS Delay Profiles\n(Measured vs ~67 ns Hamming-50 Floor)", fontsize=9.3, fontweight="bold", pad=10)
+    ax2.grid(True, alpha=0.55)
+    ax2.legend(loc="lower left", frameon=True, facecolor=BG, edgecolor="#30363d", fontsize=5.2)
+
+    # Panel C: Closure & RTD-invariant triangle closure (abs ns, log scale!)
+    c_labels = [
+        "W seq46\npre-fix\n(n_hf bug)",
+        "W 2132->\n1937->2605\n(FDD/TDD)",
+        "W 1937->\n2605->2162\n(3-band)",
+        "W 2132->\n1937->2162\n(B66/B2)",
+        "W 2132->\n2605->2162\n(B66/B41)",
+        "H 2120->\n1937->2162\n(156->193)",
+        "W 94->94\nzero-base\n|RSTD|",
+        "W 415 F/T\n667.5 MHz\n|RSTD|",
+        "H 156->156\n182.5 MHz\n|RSTD|",
+    ]
+    c_vals = [
+        1358253.8,
+        2.9,
+        4.5,
+        5.0,
+        12.4,
+        26.2,
+        4.0,
+        16.1,
+        23.7,
+    ]
+    c_cols = [CORAL, GREEN, GREEN, GREEN, TEAL, CYAN, PURPLE, PINK, "#60a5fa"]
+    cx = np.arange(len(c_labels))
+    bars = ax3.bar(cx, c_vals, width=0.66, color=c_cols, edgecolor=BG, lw=0.8)
+    ax3.set_yscale("log")
+    ax3.set_ylim(1.0, 6e6)
+    ax3.axvline(0.5, color="#30363d", ls="--", lw=0.9)
+    ax3.axvline(5.5, color="#30363d", ls="--", lw=0.9)
+    for bar, v in zip(bars, c_vals):
+        lbl = f"{v/1e6:.2f}ms" if v >= 1e5 else f"{v:.1f}ns"
+        ax3.text(bar.get_x() + bar.get_width() / 2, v * 1.28, lbl,
+                 ha="center", va="bottom", fontsize=4.9, fontweight="bold", color=FG)
+    ax3.text(0.98, 0.96,
+             "c·RSTD = Δd + c·RTD(B,A)\nInter-eNodeB RTD unknown w/o LPP\n(e.g. H 156->193: -7,993 ns).\nOnly same-sector & triangles\nisolate pure timing error.",
+             transform=ax3.transAxes, ha="right", va="top", fontsize=5.0, color=AMBER,
+             bbox=dict(boxstyle="round,pad=0.22", facecolor=BG, edgecolor=AMBER, alpha=0.92))
+    ax3.set_xticks(cx)
+    ax3.set_xticklabels(c_labels, fontsize=4.8)
+    ax3.set_ylabel("|Error| or |Zero-Baseline RSTD| (ns, log)")
+    ax3.set_title("C. Ping-Pong A→B→A & Triangle Closure\n(seq=46 Fix: 1.36 ms → 2.9 ns / 0.87 m)", fontsize=9.3, fontweight="bold", pad=10)
+    ax3.grid(True, axis="y", alpha=0.55)
+
+    fig.suptitle(
+        "NoOTDOA v1.0.0: Bare ESP32-S3 Cross-Band LTE OTDOA/RSTD & 4-Pass Co-Channel SIC (v15.0.0)",
+        x=0.048, y=0.955, ha="left", fontsize=12.8, fontweight="bold", color=FG,
+    )
+    fig.text(
+        0.048, 0.885,
+        "3GPP TS 36.211 s6.10.4 / TS 36.214 · 14.3 KiB DSP, 0 B .bss, 8/8 host tests, P10 bad=0 · "
+        "4/4 Workshop closures 2.9-12.4 ns (0.87-3.72 m), Home closure 26.2 ns (7.85 m) · RX-only, zero PII/IDs",
+        fontsize=7.9, color=MUTED,
+    )
+
+    out = FIGS / "fig15_nootdoa_sic_rstd_live.png"
+    fig.savefig(out)
+    plt.close(fig)
+    print("Wrote", out)
+
+
 def main() -> None:
     apply_theme()
     spec = json.loads((DATA / "watcher_810mhz_spectrum.json").read_text())
@@ -1989,6 +2125,7 @@ def main() -> None:
     nb_doc = json.loads((DATA / "nonbiot_live.json").read_text())
     w6_doc = json.loads((DATA / "nowifi6_live.json").read_text())
     umts_doc = json.loads((DATA / "noumts_live.json").read_text())
+    otdoa_doc = json.loads((DATA / "nootdoa_live.json").read_text())
     camp = json.loads((DATA / "watcher_campaign_log.json").read_text())
     plot_fig1_spectrum(spec)
     plot_fig2_multipath_mimo(noradar)
@@ -2004,6 +2141,7 @@ def main() -> None:
     plot_fig12_nonbiot(nb_doc)
     plot_fig13_nowifi6(w6_doc)
     plot_fig14_noumts(umts_doc)
+    plot_fig15_nootdoa(otdoa_doc)
 
 
 if __name__ == "__main__":
