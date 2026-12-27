@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate publication-grade 300-DPI showcase figures for Piranesi-SDR-Suite v13.0.0.
+"""Generate publication-grade 300-DPI showcase figures for Piranesi-SDR-Suite v14.0.0.
 
 Reads only sanitized JSON files in data/ so every number matches the published dataset.
 """
@@ -674,7 +674,7 @@ def plot_fig5_noble(noble: dict) -> None:
 
 
 def plot_fig6_footprint_ablations(camp: dict) -> None:
-    objs = camp["object_sizes_watcher_v13"]["objects"]
+    objs = camp["object_sizes_watcher_v14"]["objects"]
 
     def sum_prefix(prefix: str) -> int:
         return sum(v["text"] + v["data"] for k, v in objs.items() if k.startswith(prefix))
@@ -683,6 +683,7 @@ def plot_fig6_footprint_ablations(camp: dict) -> None:
         ("5G NR SSB/MIB+SIB1\n(Polar + LDPC + UPER)", sum_prefix("sdr_nr/"), TEAL),
         ("Runner + CLI + SD Vault\n(app_main + runner + sdr_sd)", sum_prefix("app_main") + sum_prefix("sdr_runner") + sum_prefix("sdr_sd"), CYAN),
         ("NoRadar v1.2.1 + NoAperture\n(LTE + 40M PBR + 80M CLEAN)", sum_prefix("noradar/"), PINK),
+        ("NoUMTS v1.0\n(3G WCDMA + STTD + RAKE)", sum_prefix("noumts/"), "#60a5fa"),
         ("NoNBIoT v1.0\n(60-ch 16M NPSS+NSSS+MIB)", sum_prefix("nonbiot/"), "#a5f3fc"),
         ("NoGSM v1.0\n(75-ARFCN 16M FCCH+SCH)", sum_prefix("nogsm/"), "#f778ba"),
         ("NoWiFi6 v1.0\n(802.11ax HE + 80M Tri-Ch)", sum_prefix("nowifi6/"), "#7ee787"),
@@ -699,10 +700,10 @@ def plot_fig6_footprint_ablations(camp: dict) -> None:
     ]
     groups.sort(key=lambda g: g[1])
 
-    fig, axes = plt.subplots(1, 3, figsize=(16.0, 6.85), gridspec_kw={"width_ratios": [1.58, 1.25, 0.92]})
-    fig.subplots_adjust(left=0.16, right=0.98, top=0.77, bottom=0.16, wspace=0.30)
+    fig, axes = plt.subplots(1, 3, figsize=(16.0, 7.05), gridspec_kw={"width_ratios": [1.58, 1.25, 0.92]})
+    fig.subplots_adjust(left=0.165, right=0.98, top=0.77, bottom=0.15, wspace=0.30)
 
-    # Panel A: 15 PHY stacks + runner + SD vault code size
+    # Panel A: 16 PHY stacks + runner + SD vault code size
     ax = axes[0]
     names = [g[0] for g in groups]
     kbs = [g[1] / 1024.0 for g in groups]
@@ -710,19 +711,19 @@ def plot_fig6_footprint_ablations(camp: dict) -> None:
     y = np.arange(len(names))
     bars = ax.barh(y, kbs, height=0.68, color=cols, edgecolor=BG, linewidth=0.9)
     ax.set_yticks(y)
-    ax.set_yticklabels(names, fontsize=5.45)
+    ax.set_yticklabels(names, fontsize=5.2)
     ax.set_xlabel(".text + .rodata (KiB)")
-    dsp_total = camp["object_sizes_watcher_v13"]["fifteen_phy_stacks_total_text_rodata_bytes"]
-    ax.set_title(f"A. Fifteen Receive-Only PHY Stacks\n({dsp_total/1024:.1f} KiB DSP · 131 B .bss)", fontsize=9.8, fontweight="bold", pad=10)
+    dsp_total = camp["object_sizes_watcher_v14"]["sixteen_phy_stacks_total_text_rodata_bytes"]
+    ax.set_title(f"A. Sixteen Receive-Only PHY Stacks\n({dsp_total/1024:.1f} KiB DSP · 131 B .bss)", fontsize=9.8, fontweight="bold", pad=10)
     ax.set_xlim(0, max(kbs) * 1.38)
     ax.grid(True, axis="x", alpha=0.6)
     for bar, val in zip(bars, kbs):
         ax.text(val + 0.45, bar.get_y() + bar.get_height() / 2, f"{val:.1f} KiB",
-                va="center", ha="left", fontsize=6.6, fontweight="bold", color=FG)
+                va="center", ha="left", fontsize=6.4, fontweight="bold", color=FG)
     wb = camp["builds"]["sensecap_watcher"]
     ax.text(0.98, 0.04,
             f"Watcher .bin: {wb['bin_bytes']:,} B\n({wb['free_pct']}% of 6 MiB OTA free)\nno_tx.cmake: PASS · canary: OK",
-            transform=ax.transAxes, ha="right", va="bottom", fontsize=6.2, color=TEAL,
+            transform=ax.transAxes, ha="right", va="bottom", fontsize=6.1, color=TEAL,
             bbox=dict(boxstyle="round,pad=0.22", facecolor=BG, edgecolor=TEAL, alpha=0.92))
 
     # Panel B: v5/v6/v7 throughput, MTI, and LIVE NoAperture super-resolution gains
@@ -791,13 +792,13 @@ def plot_fig6_footprint_ablations(camp: dict) -> None:
                 ha="center", va="bottom", fontsize=6.5, fontweight="bold", color=FG)
 
     fig.suptitle(
-        "Piranesi-SDR-Suite v13.0.0: Fifteen PHY Stacks + SD Vault in 575.3 KiB & Empirical Ablations",
+        "Piranesi-SDR-Suite v14.0.0: Sixteen PHY Stacks + SD Vault in 598.9 KiB & Empirical Ablations",
         x=0.05, y=0.955, ha="left", fontsize=13.2, fontweight="bold", color=FG,
     )
     fig.text(
         0.05, 0.885,
-        "43/43 Watcher dual-OTA auto-returns (0 CB trips v6-v13) · 804/804 live 80 MS/s spans (100%) · "
-        "NoWiFi6 v1.0 (11.4 KiB, 0 B .bss, 4 live 802.11ax HE-SU incl. 1024-QAM, 0/366 workshop FP)",
+        "46/46 Watcher dual-OTA auto-returns (0 CB trips v6-v14) · 804/804 live 80 MS/s spans (100%) · "
+        "NoUMTS v1.0 (16.5 KiB, 0 B .bss, live dual-site 1947.5 MHz 3G WCDMA locks: PSC 476 & 370)",
         fontsize=7.9, color=MUTED,
     )
 
@@ -1851,6 +1852,127 @@ def plot_fig13_nowifi6(w6_doc: dict) -> None:
     print("Wrote", out)
 
 
+def plot_fig14_noumts(umts_doc: dict) -> None:
+    caps = {c["id"]: c["umts"] for c in umts_doc["live_captures"]}
+    home = caps["home_b2_pcs1900_v14_final"]
+    wk_pre = caps["workshop_seq43_b2_v14_pre"]
+    wk = caps["workshop_seq45_b2_v14_final"]
+
+    f_mhz = (home["f0"] + np.arange(len(home["ch_db"])) * home["step"]) / 1000.0
+    h_db = np.array(home["ch_db"], dtype=float)
+    w_db = np.array(wk["ch_db"], dtype=float)
+    h_db[h_db <= -90.0] = np.nan
+    w_db[w_db <= -90.0] = np.nan
+
+    fig, (ax1, ax2, ax3) = plt.subplots(
+        1, 3, figsize=(17.2, 6.25), gridspec_kw={"width_ratios": [1.34, 1.18, 1.08]}
+    )
+    fig.subplots_adjust(left=0.048, right=0.985, top=0.77, bottom=0.175, wspace=0.25)
+
+    # Panel A: Band II PCS-1900 200 kHz PSD overlay highlighting live 1945-1950 MHz UMTS carrier
+    ax1.axvspan(1945.0, 1950.0, color=GREEN, alpha=0.18, lw=0, label="Live UMTS UARFCN 9737 (1945–1950 MHz)")
+    ax1.axvspan(1930.0, 1945.0, color=CYAN, alpha=0.07, lw=0)
+    ax1.axvspan(1970.0, 1980.0, color=AMBER, alpha=0.07, lw=0)
+    ax1.plot(f_mhz, h_db, color=CYAN, lw=1.35, label="Home · M5StickS3 (PSC=476, +16.3 dB)")
+    ax1.plot(f_mhz, w_db, color=PINK, lw=1.25, alpha=0.90, label="Workshop · Watcher seq=45 (PSC=370, +13.2 dB)")
+    ax1.axvline(1947.5, color=GREEN, ls="--", lw=1.25, alpha=0.9)
+
+    ax1.annotate(
+        "Live 3G UMTS 5 MHz Carrier\n1947.5 MHz · UARFCN 9737\nHome: PSC=476 (grp 59, sttd=0)\nWkshp: PSC=370 (grp 46, sttd=0)",
+        xy=(1947.5, -44.0), xytext=(1958.5, -31.8),
+        fontsize=5.65, fontweight="bold", color=GREEN, ha="center",
+        arrowprops=dict(arrowstyle="->", color=GREEN, lw=0.95),
+        bbox=dict(boxstyle="round,pad=0.22", facecolor=BG, edgecolor=GREEN, alpha=0.94),
+    )
+    ax1.text(1937.5, -76.0, "LTE B2\n15 MHz", ha="center", va="bottom", fontsize=5.8, color=CYAN, alpha=0.85, fontweight="bold")
+    ax1.text(1975.0, -40.5, "Adj. PCS\nCarrier", ha="center", va="bottom", fontsize=5.8, color=AMBER, alpha=0.92, fontweight="bold")
+
+    ax1.set_xlim(1929.5, 1990.5)
+    ax1.set_ylim(-77.5, -24.5)
+    ax1.set_xlabel("PCS-1900 Downlink Frequency (MHz, 200 kHz bins, LO gaps masked)")
+    ax1.set_ylabel("Channel Power (dBFS)")
+    ax1.set_title("A. Dual-Site Band II PCS-1900 PSD\n(16 MS/s Raw 10-bit IQ · Zero External SDR)", fontsize=9.3, fontweight="bold", pad=10)
+    ax1.grid(True, alpha=0.55)
+    ax1.legend(loc="lower right", frameon=True, facecolor=BG, edgecolor="#30363d", fontsize=5.55)
+
+    # Panel B: 8-tap RAKE Multipath Channel Impulse Response
+    delays_ns = np.arange(8) * 130.2083
+    h_cir = np.array(home["cells"][0]["cir"], dtype=float)
+    w_cir = np.array(wk["cells"][0]["cir"], dtype=float)
+    rej_cell = next(c for c in wk_pre["cells"] if c["psc"] == 345)
+    r_cir = np.array(rej_cell["cir"], dtype=float)
+
+    ax2.plot(delays_ns, h_cir, "-o", color=CYAN, lw=1.8, ms=5.5,
+             label="Home PSC=476 (Ec/Io=-7.8 dB, tau=58.0 ns)")
+    ax2.plot(delays_ns, w_cir, "-s", color=PINK, lw=1.8, ms=5.2,
+             label="Wkshp PSC=370 (Ec/Io=-10.9 dB, tau=110.7 ns)")
+    ax2.plot(delays_ns, r_cir, ":^", color=MUTED, lw=1.35, ms=4.5, alpha=0.9,
+             label="Rej. seq=43 PSC=345 (7.2 dB, rx=0, noise)")
+    ax2.axhline(-13.0, color=AMBER, ls="--", lw=0.9, alpha=0.7)
+    ax2.text(900, -12.3, "5% energy threshold (-13 dB)", ha="right", va="bottom", fontsize=5.4, color=AMBER)
+
+    ax2.set_xlim(-25, 935)
+    ax2.set_ylim(-42.5, 4.5)
+    ax2.set_xlabel("Relative Multipath Delay (ns, 1/2-chip = 130.2 ns/tap)")
+    ax2.set_ylabel("Normalized RAKE Tap Power (dB)")
+    ax2.set_title("B. 8-Tap P-CPICH RAKE CIR\n(Monotonic Decay vs Rejected Noise Candidate)", fontsize=9.3, fontweight="bold", pad=10)
+    ax2.grid(True, alpha=0.55)
+    ax2.legend(loc="lower left", frameon=True, facecolor=BG, edgecolor="#30363d", fontsize=5.45)
+
+    # Panel C: Single-TTI BCH Capture Cadence & 4-Gen Cellular Summary
+    cad = umts_doc["bch_burst_cadence_ablation_m5sticks3"]
+    labels = ["v14-pre\nPSRAM\n(dt=13.6ms)", "v14-final\nIRAM O3\n(dt=9.0ms)", "Viterbi\nErasure\nFloor", "Zero-Copy\nCeiling\n(dt=3.5ms)"]
+    vals = [
+        cad["v14_initial_unoptimized_psram"]["max_bits_per_tti"],
+        cad["v14_final_iram_o3_blk64"]["max_bits_per_tti"],
+        270,
+        cad["theoretical_zero_copy_ceiling"]["est_bits_per_tti"],
+    ]
+    bcols = [MUTED, CYAN, AMBER, GREEN]
+    bx = np.arange(4)
+    bars = ax3.bar(bx, vals, width=0.62, color=bcols, edgecolor=BG, lw=0.9)
+    ax3.axhline(540, color=FG, ls=":", lw=1.0, alpha=0.6)
+    ax3.text(3.42, 546, "Full 20 ms TTI (540 b)", ha="right", va="bottom", fontsize=5.4, color=MUTED)
+    for bar, v in zip(bars, vals):
+        pct = 100.0 * v / 540.0
+        ax3.text(bar.get_x() + bar.get_width() / 2, v + 9, f"{v}/540\n({pct:.0f}%)",
+                 ha="center", va="bottom", fontsize=5.8, fontweight="bold", color=FG)
+
+    card_txt = (
+        "All 4 Cellular Gens on Bare ESP32-S3\n"
+        "• 2G GSM (NoGSM) · 3G UMTS (NoUMTS)\n"
+        "• 4G LTE (NoChronos/NoRadar) · NB-IoT\n"
+        "• 5G NR SSB/MIB+SIB1 (NVS-disciplined)\n"
+        "Neg. ctrls: B4 AWS (0/2), B3 DCS (0/28)"
+    )
+    ax3.text(0.03, 0.97, card_txt, transform=ax3.transAxes, ha="left", va="top",
+             fontsize=5.35, color=TEAL,
+             bbox=dict(boxstyle="round,pad=0.25", facecolor=BG, edgecolor=TEAL, alpha=0.93))
+
+    ax3.set_xticks(bx)
+    ax3.set_xticklabels(labels, fontsize=6.0)
+    ax3.set_ylim(0, 680)
+    ax3.set_ylabel("P-CCPCH Coded Bits per 20 ms TTI")
+    ax3.set_title("C. Single-TTI BCH Duty-Cycle Bound\n(10/10 Bursts Locked · Honest bch=0)", fontsize=9.3, fontweight="bold", pad=10)
+    ax3.grid(True, axis="y", alpha=0.55)
+
+    fig.suptitle(
+        "NoUMTS v1.0.0: Live Dual-Site 3G UMTS / WCDMA (3.84 Mcps) on Bare ESP32-S3 — 64 Days Pre-Sunset",
+        x=0.048, y=0.955, ha="left", fontsize=12.8, fontweight="bold", color=FG,
+    )
+    fig.text(
+        0.048, 0.885,
+        "3GPP TS 25.211/25.212/25.213 · 16.5 KiB DSP, 0 B .bss, 8/8 host tests · "
+        "Home PSC=476 (+16.3 dB) & Workshop seq=45 PSC=370 (+13.2 dB, +0.36 ppm, 0 false candidates) · RX-only, zero PII",
+        fontsize=7.9, color=MUTED,
+    )
+
+    out = FIGS / "fig14_noumts_3g_wcdma_live.png"
+    fig.savefig(out)
+    plt.close(fig)
+    print("Wrote", out)
+
+
 def main() -> None:
     apply_theme()
     spec = json.loads((DATA / "watcher_810mhz_spectrum.json").read_text())
@@ -1866,6 +1988,7 @@ def main() -> None:
     gsm_doc = json.loads((DATA / "nogsm_live.json").read_text())
     nb_doc = json.loads((DATA / "nonbiot_live.json").read_text())
     w6_doc = json.loads((DATA / "nowifi6_live.json").read_text())
+    umts_doc = json.loads((DATA / "noumts_live.json").read_text())
     camp = json.loads((DATA / "watcher_campaign_log.json").read_text())
     plot_fig1_spectrum(spec)
     plot_fig2_multipath_mimo(noradar)
@@ -1880,6 +2003,7 @@ def main() -> None:
     plot_fig11_nogsm(gsm_doc)
     plot_fig12_nonbiot(nb_doc)
     plot_fig13_nowifi6(w6_doc)
+    plot_fig14_noumts(umts_doc)
 
 
 if __name__ == "__main__":

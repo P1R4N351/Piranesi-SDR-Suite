@@ -3464,6 +3464,449 @@ void sdr_run_nowifi6(uint16_t ch, int64_t deadline_us, sdr_run_result_t *res)
 	       w->he_su, w->he_ersu, w->he_mu, w->he_tb, w->he_ltf_ok, (unsigned)w->n_frames);
 }
 
+/* ---- NoUMTS: 16 MS/s 3G UMTS/WCDMA (3.84 Mcps) Cell Search + BCH ---- */
+
+static void umts_fft256(float re[256], float im[256])
+{
+	for (uint32_t i = 1u, j = 0u; i < 256u; i++) {
+		uint32_t bit = 128u;
+		for (; j & bit; bit >>= 1) j ^= bit;
+		j ^= bit;
+		if (i < j) {
+			float t = re[i]; re[i] = re[j]; re[j] = t;
+			t = im[i]; im[i] = im[j]; im[j] = t;
+		}
+	}
+	for (uint32_t len = 2u; len <= 256u; len <<= 1) {
+		const float ang = -2.0f * (float)M_PI / (float)len;
+		const float wlr = cosf(ang), wli = sinf(ang);
+		for (uint32_t i = 0u; i < 256u; i += len) {
+			float wr = 1.0f, wi = 0.0f;
+			for (uint32_t j = 0u; j < (len >> 1); j++) {
+				const float ur = re[i + j], ui = im[i + j];
+				const float vr = re[i + j + (len >> 1)] * wr - im[i + j + (len >> 1)] * wi;
+				const float vi = re[i + j + (len >> 1)] * wi + im[i + j + (len >> 1)] * wr;
+				re[i + j] = ur + vr; im[i + j] = ui + vi;
+				re[i + j + (len >> 1)] = ur - vr; im[i + j + (len >> 1)] = ui - vi;
+				const float nr = wr * wlr - wi * wli;
+				wi = wr * wli + wi * wlr; wr = nr;
+			}
+		}
+	}
+}
+
+static void umts_psd_window(const uint32_t *wbuf, uint32_t n_words, uint32_t center_khz,
+			    noumts_run_result_t *u)
+{
+	if (n_words < 1024u) return;
+	float pacc[256];
+	memset(pacc, 0, sizeof(pacc));
+	float mi = 0.0f, mq = 0.0f;
+	for (uint32_t k = 0u; k < 1024u; k++) {
+		mi += (float)((int32_t)(wbuf[k] << 12) >> 22);
+		mq += (float)((int32_t)(wbuf[k] << 22) >> 22);
+	}
+	mi *= (1.0f / 1024.0f); mq *= (1.0f / 1024.0f);
+	float re[256], im[256];
+	for (uint32_t seg = 0u; seg < 4u; seg++) {
+		for (uint32_t k = 0u; k < 256u; k++) {
+			const uint32_t w = wbuf[seg * 256u + k];
+			const float hw = 0.5f - 0.5f * cosf(2.0f * (float)M_PI * (float)k / 255.0f);
+			re[k] = hw * ((float)((int32_t)(w << 12) >> 22) - mi);
+			im[k] = hw * ((float)((int32_t)(w << 22) >> 22) - mq);
+		}
+		umts_fft256(re, im);
+		for (uint32_t k = 0u; k < 256u; k++) pacc[k] += re[k] * re[k] + im[k] * im[k];
+	}
+	const float norm = 1.0f / (4.0f * 128.0f * 128.0f * 512.0f * 512.0f);
+	for (uint32_t b = 0u; b < u->n_bins && b < SDR_UMTS_MAX_BINS; b++) {
+		const int32_t off_khz = (int32_t)(u->f0_khz + b * u->step_khz) - (int32_t)center_khz;
+		if (off_khz < -6000 || off_khz > 6000) continue;
+		if (off_khz > -500 && off_khz < 500) continue; /* skip LO DC notch */
+		const int32_t k_s = (int32_t)lrintf((float)off_khz / 62.5f);
+		const uint32_t ki = (uint32_t)((k_s + 256) & 255);
+		const float db = 10.0f * log10f(pacc[ki] * norm + 1e-12f);
+		const int16_t d10 = (int16_t)lrintf(db * 10.0f);
+		if (u->ch_db10[b] == -960 || d10 > u->ch_db10[b]) u->ch_db10[b] = d10;
+	}
+}
+
+static bool umts_record_cell(noumts_run_result_t *u, const noumts_cell_t *c)
+{
+	for (uint8_t i = 0u; i < u->n_cells; i++) {
+		if (u->cells[i].psc == c->psc &&
+		    abs((int)u->cells[i].rf_khz - (int)c->rf_khz) <= 600) {
+			if (c->cpich_snr_db > u->cells[i].cpich_snr_db) u->cells[i] = *c;
+			return false;
+		}
+	}
+	if (u->n_cells < SDR_UMTS_MAX_CELLS) {
+		u->cells[u->n_cells++] = *c;
+		return true;
+	}
+	return false;
+}
+
+static int umts_cap_16m(uint32_t center_khz, uint32_t *wbuf, uint32_t want)
+{
+	if (esp_sdr_set_freq_khz(center_khz) != 0) return -1;
+	vTaskDelay(pdMS_TO_TICKS(1));
+	struct esp_sdr_rx_span sp = { 0 };
+	if (esp_sdr_rx_capture_span_at(ESP_SDR_RATE_16MSPS, want, 0u, 0u, NULL, NULL, &sp) != 0 ||
+	    sp.count < 16384u) {
+		return -2;
+	}
+	const uint32_t cn = (sp.count < want) ? sp.count : want;
+	esp_sdr_rx_span_copy(&sp, 0u, cn, wbuf);
+	return (int)cn;
+}
+
+static inline int8_t umts_clamp_i8(int v)
+{
+	if (v > 127) return 127;
+	if (v < -127) return -127;
+	return (int8_t)v;
+}
+
+IRAM_ATTR __attribute__((optimize("O3")))
+static int umts_copy_span_2to1_i8(const struct esp_sdr_rx_span *sp, int8_t *dst, int max_pairs)
+{
+	int out = 0, have_odd = 0, pi = 0, pq = 0;
+	uint32_t blk[64];
+	int bi = 0;
+	for (unsigned int s = 0u; s < sp->segs && out < max_pairs; s++) {
+		const uint32_t *w = sp->seg[s].words;
+		const uint32_t n = sp->seg[s].count;
+		uint32_t j = 0u;
+		if (have_odd && j < n && out < max_pairs) {
+			const uint32_t word = w[j++];
+			const int ai = (pi + (int)((int32_t)(word << 12) >> 22)) >> 1;
+			const int aq = (pq + (int)((int32_t)(word << 22) >> 22)) >> 1;
+			dst[2 * out] = umts_clamp_i8(ai);
+			dst[2 * out + 1] = umts_clamp_i8(aq);
+			out++; have_odd = 0;
+		}
+		int flushed_out = out;
+		while (j + 4u <= n && out + 2 <= max_pairs) {
+			const uint32_t w0 = w[j], w1 = w[j + 1u], w2 = w[j + 2u], w3 = w[j + 3u];
+			j += 4u;
+			const int8_t i0 = umts_clamp_i8((((int32_t)(w0 << 12) >> 22) + ((int32_t)(w1 << 12) >> 22)) >> 1);
+			const int8_t q0 = umts_clamp_i8((((int32_t)(w0 << 22) >> 22) + ((int32_t)(w1 << 22) >> 22)) >> 1);
+			const int8_t i1 = umts_clamp_i8((((int32_t)(w2 << 12) >> 22) + ((int32_t)(w3 << 12) >> 22)) >> 1);
+			const int8_t q1 = umts_clamp_i8((((int32_t)(w2 << 22) >> 22) + ((int32_t)(w3 << 22) >> 22)) >> 1);
+			blk[bi++] = (uint32_t)(uint8_t)i0 | ((uint32_t)(uint8_t)q0 << 8) |
+				    ((uint32_t)(uint8_t)i1 << 16) | ((uint32_t)(uint8_t)q1 << 24);
+			out += 2;
+			if (bi == 64) {
+				memcpy(dst + 2 * flushed_out, blk, 256u);
+				bi = 0;
+				flushed_out = out;
+			}
+		}
+		if (bi > 0) {
+			memcpy(dst + 2 * flushed_out, blk, (size_t)bi * 4u);
+			bi = 0;
+		}
+		for (; j < n && out < max_pairs; j++) {
+			const uint32_t word = w[j];
+			const int ii = (int)((int32_t)(word << 12) >> 22);
+			const int qq = (int)((int32_t)(word << 22) >> 22);
+			if (!have_odd) {
+				pi = ii; pq = qq; have_odd = 1;
+			} else {
+				dst[2 * out] = umts_clamp_i8((pi + ii) >> 1);
+				dst[2 * out + 1] = umts_clamp_i8((pq + qq) >> 1);
+				out++; have_odd = 0;
+			}
+		}
+	}
+	return out;
+}
+
+static void umts_decode_burst_set(noumts_ws_t *ws, const int8_t *b8,
+				  const uint64_t t0[10], const int blen[10],
+				  int nb, float lo_res, float avg_dt_ms,
+				  float avg_cap_ms, float avg_cpy_ms,
+				  noumts_cell_t *c, noumts_run_result_t *u)
+{
+	int anc = -1, anc_ppos = 0, anc_slot = 0;
+	float anc_cfo = c->cfo_hz;
+	uint8_t anc_sttd = c->sttd;
+	for (int b = 0; b < nb; b++) {
+		if (blen[b] < 16384) continue;
+		noumts_scan_out_t so;
+		const int rc = noumts_scan_8m_i8(ws, b8 + (size_t)b * 46080U, blen[b],
+						 c->rf_khz, c->uarfcn, lo_res, c->cfo_hz, &so);
+		if (rc == 1 && so.n_cells > 0u && so.cells[0].psc == c->psc) {
+			anc = b;
+			anc_ppos = (int)so.cells[0].slot_chip * 2;
+			anc_slot = (int)so.cells[0].slot_idx;
+			anc_cfo = so.cells[0].cfo_hz;
+			anc_sttd = so.cells[0].sttd;
+			break;
+		}
+	}
+	if (anc < 0) {
+		printf("[NOUMTS] BCH sweep: psc=%u no anchor in %d bursts (dt=%.2fms)\n",
+		       (unsigned)c->psc, nb, (double)avg_dt_ms);
+		return;
+	}
+	int32_t b_frame[10] = { 0 };
+	uint8_t b_slot[10] = { 0 };
+	int b_ppos[10] = { 0 };
+	uint8_t b_ok[10] = { 0 };
+	int32_t min_f = 100000, max_f = -100000;
+	const double cpu_mhz = (double)CONFIG_ESP_DEFAULT_CPU_FREQ_MHZ;
+	for (int b = 0; b < nb; b++) {
+		if (blen[b] < 16384) continue;
+		const double dt_us = (double)(int64_t)(t0[b] - t0[anc]) / cpu_mhz;
+		const double pred_abs_sl = (double)anc_slot + (dt_us * 3.84) / 2560.0;
+		const int pred_sl_i = (int)floor(pred_abs_sl);
+		const int32_t f_cur = (pred_sl_i >= 0) ? (pred_sl_i / 15) : ((pred_sl_i - 14) / 15);
+		const uint8_t sl_mod = (uint8_t)(pred_sl_i - f_cur * 15);
+		const int pred_ppos = anc_ppos - (int)lrint((pred_abs_sl - (double)pred_sl_i) * 5120.0);
+		int best_ppos = pred_ppos;
+		float snr = -99.0f;
+		const int ns = noumts_track_slot_8m_i8(ws, b8 + (size_t)b * 46080U, blen[b],
+						       lo_res, anc_cfo, c->psc, sl_mod,
+						       pred_ppos, &best_ppos, NULL, &snr);
+		if (ns > 512 && snr >= 3.0f) {
+			b_frame[b] = f_cur; b_slot[b] = sl_mod; b_ppos[b] = best_ppos; b_ok[b] = 1u;
+			if (f_cur < min_f) min_f = f_cur;
+			if (f_cur > max_f) max_f = f_cur;
+		}
+	}
+	int max_bits = 0, locked_cnt = 0;
+	for (int b = 0; b < nb; b++) locked_cnt += b_ok[b];
+	for (int32_t f0 = min_f; f0 < max_f && !c->bch_ok; f0++) {
+		for (int st_i = 0; st_i < 2 && !c->bch_ok; st_i++) {
+			const uint8_t st_try = (st_i == 0) ? anc_sttd : (uint8_t)(anc_sttd ^ 1u);
+			uint8_t bv[NOUMTS_SLOTS_TTI][18];
+			memset(ws->slot_llrs, 0, sizeof(ws->slot_llrs));
+			memset(ws->slot_valid, 0, sizeof(ws->slot_valid));
+			memset(bv, 0, sizeof(bv));
+			for (int b = 0; b < nb; b++) {
+				if (!b_ok[b] || b_frame[b] < f0 - 1 || b_frame[b] > f0 + 1) continue;
+				const int ns = noumts_track_slot_8m_i8(ws, b8 + (size_t)b * 46080U, blen[b],
+								       lo_res, anc_cfo, c->psc, b_slot[b],
+								       b_ppos[b], &b_ppos[b], NULL, NULL);
+				if (ns > 512) {
+					(void)noumts_accum_pccpch_iq768(ws, ns, b_ppos[b], b_slot[b],
+									b_frame[b], c->psc, anc_cfo,
+									st_try, f0, ws->slot_llrs, bv);
+				}
+			}
+			int bits_rx = 0;
+			for (uint32_t s = 0u; s < NOUMTS_SLOTS_TTI; s++) {
+				int sc = 0;
+				for (uint32_t k = 0u; k < 18u; k++) sc += bv[s][k];
+				if (sc >= 2) ws->slot_valid[s] = 1u;
+				bits_rx += sc;
+			}
+			if (bits_rx > max_bits) max_bits = bits_rx;
+			uint16_t sfn = 0u; uint8_t pt = 0u;
+			if (bits_rx >= 270 && noumts_decode_bch_tti(ws, ws->slot_llrs, ws->slot_valid, &sfn, &pt)) {
+				c->bch_ok = 1u; c->sfn = sfn; c->sttd = st_try;
+				c->bch_slots_rx = (uint8_t)((bits_rx + 9) / 18);
+				u->bch_ok++;
+				printf("[NOUMTS] BCH CRC16 OK: psc=%u sfn=%u pt=%u sttd=%u bits=%d/540 dt=%.2fms\n",
+				       (unsigned)c->psc, (unsigned)sfn, (unsigned)pt, (unsigned)st_try,
+				       bits_rx, (double)avg_dt_ms);
+			}
+		}
+	}
+	const uint8_t eq_sl = (uint8_t)((max_bits + 9) / 18);
+	if (eq_sl > c->bch_slots_rx) c->bch_slots_rx = eq_sl;
+	printf("[NOUMTS] BCH sweep: psc=%u anc=%d lk=%d/%d sttd=%u max_bits=%d/540 cap=%.2fms cpy=%.2fms dt=%.2fms bch=%u\n",
+	       (unsigned)c->psc, anc, locked_cnt, nb, (unsigned)anc_sttd,
+	       max_bits, (double)avg_cap_ms, (double)avg_cpy_ms, (double)avg_dt_ms, (unsigned)c->bch_ok);
+}
+
+static void umts_try_bch(noumts_ws_t *ws, uint32_t *wbuf, uint32_t center_khz,
+			 float lo_off, noumts_cell_t *c, int64_t stop_us,
+			 noumts_run_result_t *u)
+{
+	(void)wbuf; (void)center_khz; (void)lo_off;
+	int8_t *b8 = (int8_t *)alloc_prefer_psram(10U * 23040U * 2U);
+	if (!b8) return;
+	u->bch_tries++;
+	if (esp_sdr_set_freq_khz(c->rf_khz) != 0) { free(b8); return; }
+	vTaskDelay(pdMS_TO_TICKS(2));
+	const float lo_res = -(float)esp_sdr_get_lo_residual_hz();
+	const double cpu_mhz = (double)CONFIG_ESP_DEFAULT_CPU_FREQ_MHZ;
+	for (int sw = 0; sw < 3 && !c->bch_ok && esp_timer_get_time() < stop_us; sw++) {
+		uint64_t t0[10] = { 0 };
+		int blen[10] = { 0 };
+		int nb = 0;
+		int64_t cap_us = 0, cpy_us = 0;
+		for (int b = 0; b < 10; b++) {
+			struct esp_sdr_rx_span sp = { 0 };
+			const int64_t tc0 = esp_timer_get_time();
+			if (esp_sdr_rx_capture_span_at(ESP_SDR_RATE_16MSPS, ESP_SDR_RX_SPAN_MAX,
+						       0u, 0u, NULL, NULL, &sp) != 0 || sp.count < 16384u) {
+				continue;
+			}
+			const int64_t tc1 = esp_timer_get_time();
+			t0[nb] = sp.t0;
+			blen[nb] = umts_copy_span_2to1_i8(&sp, b8 + (size_t)nb * 46080U, 23040);
+			const int64_t tc2 = esp_timer_get_time();
+			cap_us += (tc1 - tc0);
+			cpy_us += (tc2 - tc1);
+			u->caps_16m++;
+			nb++;
+		}
+		if (nb < 3) continue;
+		const float avg_dt_ms = (float)((double)(int64_t)(t0[nb - 1] - t0[0]) / (cpu_mhz * 1000.0 * (double)(nb - 1)));
+		const float avg_cap_ms = (float)((double)cap_us / (1000.0 * (double)nb));
+		const float avg_cpy_ms = (float)((double)cpy_us / (1000.0 * (double)nb));
+		umts_decode_burst_set(ws, b8, t0, blen, nb, lo_res, avg_dt_ms, avg_cap_ms, avg_cpy_ms, c, u);
+	}
+	free(b8);
+}
+
+void sdr_run_noumts(uint16_t band, int64_t deadline_us, sdr_run_result_t *res)
+{
+	if (!sdr_radio_ensure_init()) {
+		strncpy(res->reason, "umts_init_fail", sizeof(res->reason) - 1);
+		return;
+	}
+	noumts_ws_t *ws = (noumts_ws_t *)alloc_prefer_psram(sizeof(*ws));
+	uint32_t *wbuf = (uint32_t *)alloc_prefer_psram(
+		(size_t)(ESP_SDR_RX_SPAN_MAX + 2048U) * sizeof(uint32_t));
+	if (!ws || !wbuf) {
+		free(wbuf); free(ws);
+		strncpy(res->reason, "umts_oom", sizeof(res->reason) - 1);
+		return;
+	}
+	noumts_init(ws);
+	noumts_run_result_t *u = &res->umts;
+	memset(u, 0, sizeof(*u));
+	res->umts_active = 1u;
+	u->band_id = (band == 4u || band == 3u || band == 1u) ? band : 2u;
+	u->step_khz = 200u;
+	u->f0_khz = (u->band_id == 2u) ? 1930000u : (u->band_id == 3u) ? 1845000u : 2110000u;
+	u->n_bins = (u->band_id == 2u) ? 300u : (u->band_id == 3u) ? 175u : (u->band_id == 4u) ? 225u : 300u;
+	for (uint16_t i = 0u; i < u->n_bins; i++) u->ch_db10[i] = -960;
+	u->max_psch_db = -99.0f;
+
+	const uint32_t mid_mhz = (u->f0_khz + (uint32_t)(u->n_bins / 2u) * u->step_khz) / 1000u;
+	int gain = lock_optimal_rx_gain(mid_mhz, 42, NULL);
+	if (gain < 44) gain = 44;
+	if (gain > 56) gain = 56;
+	(void)esp_sdr_rx_set_gain(gain);
+	(void)esp_sdr_rx_set_lpf(42);
+	u->gain = (int16_t)gain;
+
+	const int64_t now = esp_timer_get_time();
+	const int64_t stop = (deadline_us > now + 1000000LL) ? (deadline_us - 1000000LL) : (now + 45000000LL);
+	const int64_t pA_end = now + ((stop - now) * 18LL) / 100LL;
+	const int64_t pB_end = now + ((stop - now) * 82LL) / 100LL;
+
+	/* Phase A: 16 MS/s wideband 200 kHz PSD sweep (12 MHz steps) */
+	const uint32_t span_khz = (uint32_t)u->n_bins * u->step_khz;
+	const uint32_t n_wins = (span_khz + 11999u) / 12000u;
+	for (uint32_t wi = 0u; wi < n_wins && esp_timer_get_time() < pA_end; wi++) {
+		const uint32_t ck = u->f0_khz + 6000u + wi * 12000u;
+		const int cn = umts_cap_16m(ck, wbuf, ESP_SDR_RX_SPAN_MAX);
+		if (cn > 0) {
+			u->caps_16m++;
+			umts_psd_window(wbuf, (uint32_t)cn, ck, u);
+		}
+		vTaskDelay(1);
+	}
+
+	/* Phase B: 5 MHz nominal centers + fine 200 kHz UARFCN offsets on PCS-1900/AWS humps */
+	static const uint32_t b2_c[] = {
+		1932500u, 1937500u, 1942500u, 1947500u, 1952500u, 1957500u,
+		1960000u, 1962500u, 1967500u, 1972500u, 1973000u, 1973600u,
+		1974000u, 1974400u, 1975000u, 1977500u, 1982500u, 1987500u
+	};
+	static const uint32_t b2_fine_1960[] = {
+		1957400u, 1957600u, 1957800u, 1958000u, 1958200u,
+		1958400u, 1958600u, 1958800u, 1959000u, 1959200u
+	};
+	static const uint32_t b4_c[] = {
+		2112500u, 2117500u, 2117600u, 2118000u, 2118400u, 2122500u,
+		2125000u, 2125400u, 2127500u, 2132500u, 2137500u, 2142500u,
+		2147500u, 2152500u
+	};
+	static const uint32_t b3_c[] = {
+		1847500u, 1852500u, 1857500u, 1862500u, 1867500u, 1872500u, 1877500u
+	};
+	const uint32_t *ctab = (u->band_id == 2u) ? b2_c : (u->band_id == 3u) ? b3_c : b4_c;
+	const uint32_t n_c = (u->band_id == 2u) ? (uint32_t)(sizeof(b2_c) / sizeof(b2_c[0]))
+			   : (u->band_id == 3u) ? (uint32_t)(sizeof(b3_c) / sizeof(b3_c[0]))
+						: (uint32_t)(sizeof(b4_c) / sizeof(b4_c[0]));
+
+	/* Fine software sweep of 1957.4..1959.2 MHz from one 16 MS/s capture @ 1960.5 MHz */
+	if (u->band_id == 2u && esp_timer_get_time() < pB_end) {
+		const uint32_t lo_f = 1960500u;
+		const int cn_f = umts_cap_16m(lo_f, wbuf, ESP_SDR_RX_SPAN_MAX);
+		if (cn_f > 0) {
+			u->caps_16m++;
+			const float lo_res = -(float)esp_sdr_get_lo_residual_hz();
+			for (uint32_t fi = 0u; fi < (uint32_t)(sizeof(b2_fine_1960) / sizeof(b2_fine_1960[0])) &&
+					       esp_timer_get_time() < pB_end; fi++) {
+				const uint32_t rf_khz = b2_fine_1960[fi];
+				const float f_off = (float)((int32_t)rf_khz - (int32_t)lo_f) * 1000.0f + lo_res;
+				const float cfo_hint = 0.0f; /* LO corr already applied in sdr_radio_ensure_init */
+				noumts_scan_out_t so;
+				const int rc = noumts_scan_16m(ws, wbuf, cn_f, rf_khz, 0u, f_off, cfo_hint, &so);
+				u->scans++;
+				u->psch_hits += so.psch_hits;
+				u->ssch_hits += so.ssch_hits;
+				if (so.psch_peak_db > u->max_psch_db) u->max_psch_db = so.psch_peak_db;
+				if (rc == 1 && so.n_cells > 0u) {
+					u->cpich_locks++;
+					(void)umts_record_cell(u, &so.cells[0]);
+				}
+			}
+		}
+	}
+
+	for (uint32_t pass = 0u; pass < 4u && esp_timer_get_time() < pB_end; pass++) {
+		for (uint32_t ci = 0u; ci < n_c && esp_timer_get_time() < pB_end; ci++) {
+			const uint32_t rf_khz = ctab[ci];
+			/* Offset LO +2.5 MHz into guard gap to avoid DC notch on carrier center! */
+			const uint32_t lo_khz = rf_khz + 2500u;
+			const int cn = umts_cap_16m(lo_khz, wbuf, ESP_SDR_RX_SPAN_MAX);
+			if (cn <= 0) continue;
+			u->caps_16m++;
+			const float lo_res = -(float)esp_sdr_get_lo_residual_hz();
+			const float cfo_hint = 0.0f; /* LO corr already applied in sdr_radio_ensure_init */
+			noumts_scan_out_t so;
+			const int rc = noumts_scan_16m(ws, wbuf, cn, rf_khz, 0u,
+						       -2500000.0f + lo_res, cfo_hint, &so);
+			u->scans++;
+			u->psch_hits += so.psch_hits;
+			u->ssch_hits += so.ssch_hits;
+			if (so.psch_peak_db > u->max_psch_db) u->max_psch_db = so.psch_peak_db;
+			if (rc == 1 && so.n_cells > 0u) {
+				u->cpich_locks++;
+				(void)umts_record_cell(u, &so.cells[0]);
+			}
+			vTaskDelay(1);
+		}
+	}
+
+	/* Phase C: Staggered 20 ms P-CCPCH/BCH SFN decode on locked cells */
+	for (uint8_t i = 0u; i < u->n_cells && esp_timer_get_time() < stop; i++) {
+		const uint32_t lo_khz = u->cells[i].rf_khz + 2500u;
+		const float lo_res = -(float)esp_sdr_get_lo_residual_hz();
+		umts_try_bch(ws, wbuf, lo_khz, lo_res, &u->cells[i], stop, u);
+	}
+
+	(void)esp_sdr_rx_set_gain(ESP_SDR_RX_GAIN_AUTO);
+	(void)esp_sdr_rx_set_lpf(ESP_SDR_RX_LPF_AUTO);
+	free(wbuf); free(ws);
+	res->ok = (u->caps_16m > 0u) || res->ok;
+	printf("[NOUMTS] Done: b=%u g=%d c16=%u sc=%u psch=%" PRIu32 " ssch=%" PRIu32
+	       " cpich=%" PRIu32 " bch=%" PRIu32 "/%" PRIu32 " max_p=%.1fdB nc=%u\n",
+	       (unsigned)u->band_id, (int)u->gain, (unsigned)u->caps_16m, (unsigned)u->scans,
+	       u->psch_hits, u->ssch_hits, u->cpich_locks, u->bch_ok, u->bch_tries,
+	       (double)u->max_psch_db, (unsigned)u->n_cells);
+}
+
 /* ---- Compact NVS JSON Formatters (< 1024 B) ---- */
 
 static void format_spectrum_json(const sdr_run_result_t *res, char *buf, int buf_len)
@@ -3885,9 +4328,41 @@ static void format_wifi6_json(const sdr_run_result_t *res, char *buf, int buf_le
 	if (off < buf_len - 8) (void)snprintf(buf + off, (size_t)(buf_len - off), "]}}");
 }
 
+static void format_umts_json(const sdr_run_result_t *res, char *buf, int buf_len)
+{
+	const noumts_run_result_t *u = &res->umts;
+	int off = snprintf(
+		buf, (size_t)buf_len,
+		"{\"ok\":%s,\"v\":\"14.0.0\",\"seq\":%" PRIu32 ",\"mode\":\"%s\",\"band\":%u"
+		",\"elapsed_ms\":%" PRIu32 ",\"u3\":{\"b\":%u,\"g\":%d,\"c16\":%u,\"sc\":%u"
+		",\"ps\":%" PRIu32 ",\"ss\":%" PRIu32 ",\"lk\":%" PRIu32
+		",\"bk\":%" PRIu32 ",\"mp\":%.1f,\"cl\":[",
+		res->ok ? "true" : "false", res->seq, sdr_mode_name(res->mode),
+		(unsigned)res->band, res->elapsed_ms, (unsigned)u->band_id, (int)u->gain,
+		(unsigned)u->caps_16m, (unsigned)u->scans,
+		u->psch_hits, u->ssch_hits, u->cpich_locks, u->bch_ok,
+		(double)sdr_clamp_finite_db(u->max_psch_db));
+	for (uint8_t i = 0u; i < u->n_cells && i < 4u && off < buf_len - 72; i++) {
+		const noumts_cell_t *c = &u->cells[i];
+		off += snprintf(buf + off, (size_t)(buf_len - off),
+				"%s[%" PRIu32 ",%u,%u,%u,%.1f,%.0f,%u]",
+				i ? "," : "", c->rf_khz, (unsigned)c->psc,
+				(unsigned)c->code_group, (unsigned)c->bch_ok,
+				(double)sdr_clamp_finite_db(c->cpich_snr_db),
+				(double)(isfinite(c->cfo_hz) ? c->cfo_hz : 0.0f),
+				(unsigned)c->sfn);
+	}
+	if (off < buf_len - 8) (void)snprintf(buf + off, (size_t)(buf_len - off), "]}}");
+}
+
 void sdr_format_result_json(const sdr_run_result_t *res, char *buf, int buf_len)
 {
 	if (buf_len <= 0) return;
+	if (res->umts_active) {
+		format_umts_json(res, buf, buf_len);
+		append_sd_json_suffix(res, buf, buf_len);
+		return;
+	}
 	if (res->wifi6_active) {
 		format_wifi6_json(res, buf, buf_len);
 		append_sd_json_suffix(res, buf, buf_len);

@@ -19,6 +19,7 @@
 #include "nonbiot.h"
 #include "nopresence.h"
 #include "noradar.h"
+#include "noumts.h"
 #include "nowifi6.h"
 
 #define SDR_SPEC_MAX_PTS    210U
@@ -38,6 +39,27 @@
 #define SDR_NBIOT_MAX_CANDS  8U
 #define SDR_NBIOT_MAX_CELLS  6U
 #define SDR_WIFI6_MAX_FRAMES 24U
+#define SDR_UMTS_MAX_BINS    300U
+#define SDR_UMTS_MAX_CELLS   8U
+
+typedef struct {
+	uint16_t band_id;
+	int16_t gain;
+	uint16_t caps_16m;
+	uint16_t scans;
+	uint32_t psch_hits;
+	uint32_t ssch_hits;
+	uint32_t cpich_locks;
+	uint32_t bch_tries;
+	uint32_t bch_ok;
+	float max_psch_db;
+	uint32_t f0_khz;
+	uint16_t step_khz;
+	uint16_t n_bins;
+	int16_t ch_db10[SDR_UMTS_MAX_BINS];
+	uint8_t n_cells;
+	noumts_cell_t cells[SDR_UMTS_MAX_CELLS];
+} noumts_run_result_t;
 
 typedef struct {
 	int16_t gain;
@@ -368,6 +390,9 @@ typedef struct {
 	/* NoWiFi6 simultaneous tri-ch 80 MS/s / 40 MS/s 802.11ax/n/g decoder */
 	uint8_t wifi6_active;
 	nowifi6_run_result_t wifi6;
+	/* NoUMTS 16 MS/s 3G WCDMA/UMTS (3.84 Mcps) cell search + BCH receiver */
+	uint8_t umts_active;
+	noumts_run_result_t umts;
 	/* microSD lossless persistence metadata */
 	uint8_t sd_saved;
 	uint32_t sd_bytes;
@@ -387,6 +412,7 @@ void sdr_run_nobtcl(uint16_t band, int64_t deadline_us, sdr_run_result_t *res);
 void sdr_run_nogsm(uint16_t band, int64_t deadline_us, sdr_run_result_t *res);
 void sdr_run_nonbiot(uint16_t band, int64_t deadline_us, sdr_run_result_t *res);
 void sdr_run_nowifi6(uint16_t ch, int64_t deadline_us, sdr_run_result_t *res);
+void sdr_run_noumts(uint16_t band, int64_t deadline_us, sdr_run_result_t *res);
 void sdr_run_noaperture(uint16_t band, int64_t deadline_us, sdr_run_result_t *res);
 void sdr_run_lora24(uint8_t mode, int64_t deadline_us, sdr_run_result_t *res);
 void sdr_run_lora24_dwell(uint32_t mhz, int32_t if_khz, int bw_khz, int sf, int secs,
