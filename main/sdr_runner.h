@@ -13,6 +13,7 @@
 
 #include "no802154.h"
 #include "noble.h"
+#include "nobtclassic.h"
 #include "nodect.h"
 #include "nopresence.h"
 #include "noradar.h"
@@ -24,6 +25,30 @@
 #define SDR_BLE_SD_MAX_PKTS 64U
 #define SDR_BLE_SD_MAX_HOPS 16U
 #define SDR_DECT_MAX_FRAMES 24U
+#define SDR_BTCL_MAX_PKTS   24U
+#define SDR_BTCL_MAX_HOPS   8U
+
+typedef struct {
+	int16_t gain;
+	uint16_t caps_80m;
+	uint16_t caps_40m;
+	uint16_t span80_ok;
+	uint32_t ac_hits;
+	uint32_t giac_hits;
+	uint32_t liac_hits;
+	uint32_t br_hits;
+	uint32_t edr_hits;
+	uint32_t id_hits;
+	uint32_t odd_bursts;
+	uint32_t even_bursts;
+	float ch_db[NOBTCL_NUM_CH];
+	uint16_t ch_bursts[NOBTCL_NUM_CH];
+	uint16_t ch_ac[NOBTCL_NUM_CH];
+	uint8_t n_pkts;
+	nobtcl_pkt_t pkts[SDR_BTCL_MAX_PKTS];
+	uint8_t n_hops;
+	nobtcl_hop_pair_t hops[SDR_BTCL_MAX_HOPS];
+} nobtcl_run_result_t;
 
 typedef struct {
 	uint16_t rfpi_hash16;
@@ -204,6 +229,9 @@ typedef struct {
 	/* NoDECT simultaneous 5-ch US DECT 6.0 / 10-ch EU DECT GFSK/TDMA */
 	uint8_t dect_active;
 	nodect_run_result_t dect;
+	/* NoBTClassic simultaneous 69-ch 80 MS/s / 35-ch 40 MS/s BR/EDR FHSS */
+	uint8_t btcl_active;
+	nobtcl_run_result_t btcl;
 	/* microSD lossless persistence metadata */
 	uint8_t sd_saved;
 	uint32_t sd_bytes;
@@ -219,6 +247,7 @@ void sdr_run_no802154(uint16_t band, int64_t deadline_us, sdr_run_result_t *res)
 void sdr_run_noble(uint16_t band, int64_t deadline_us, sdr_run_result_t *res);
 void sdr_run_nopresence(uint16_t band_or_ch, int64_t deadline_us, sdr_run_result_t *res);
 void sdr_run_nodect(uint16_t band, int64_t deadline_us, sdr_run_result_t *res);
+void sdr_run_nobtcl(uint16_t band, int64_t deadline_us, sdr_run_result_t *res);
 void sdr_run_noaperture(uint16_t band, int64_t deadline_us, sdr_run_result_t *res);
 void sdr_run_lora24(uint8_t mode, int64_t deadline_us, sdr_run_result_t *res);
 void sdr_run_lora24_dwell(uint32_t mhz, int32_t if_khz, int bw_khz, int sf, int secs,

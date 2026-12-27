@@ -1,7 +1,8 @@
 /* SPDX-License-Identifier: AGPL-3.0-or-later */
-/* NoDECT v1.0.0: Simultaneous 5-ch US DECT 6.0 (16 MS/s, 1920-1930 MHz) and
+/* NoDECT v1.1.0: Simultaneous 5-ch US DECT 6.0 (16 MS/s, 1920-1930 MHz) and
  * 10-ch EU DECT (40 MS/s, 1880-1900 MHz) receive-only GFSK/TDMA receiver for
- * bare ESP32-S3 (zero external SDR, zero malloc, 0 B .bss, privacy-safe RFPI hashing). */
+ * bare ESP32-S3 (zero external SDR, zero malloc, 0 B .bss, privacy-safe RFPI hashing).
+ * v1.1.0: +0.864 MHz inter-channel guard-gap LO offsets & IQ DC mean removal. */
 #ifndef NODECT_H_
 #define NODECT_H_
 
@@ -18,6 +19,8 @@ extern "C" {
 #define NODECT_NUM_CH_US        5U
 #define NODECT_NUM_CH_EU        10U
 #define NODECT_MAX_CH           10U
+#define NODECT_LO_US_KHZ        1925856U /* Ch 2 + 864 kHz guard gap (avoids LO DC) */
+#define NODECT_LO_EU_KHZ        1889568U /* Ch 5 + 864 kHz guard gap (avoids LO DC) */
 
 #define NODECT_FS_4M            4000000.0f
 #define NODECT_FS_16M           16000000.0f

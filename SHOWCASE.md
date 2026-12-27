@@ -1,26 +1,37 @@
-# Piranesi-SDR-Suite v9.0.0 — Community Showcase
+# Piranesi-SDR-Suite v10.0.0 — Community Showcase
 
-**Eleven complete receive-only physical-layer SDR stacks plus a canary-gated microSD App Vault and lossless RF data recorder — adding `NoDECT v1.0.0` (bare ESP32-S3 raw-IQ `16/40 MS/s` simultaneous 5-ch US DECT 6.0 & 10-ch EU DECT GFSK/TDMA receiver, `4.6 KiB`, `0 B` `.bss`, live Watcher `seq=37` on-air ETSI EN 300 175-3 R-CRC-16 RFP beacon decode) and controlled empty-room `NoPresence` validation (`seq=36`), alongside `NoAperture` (`NoRadar v1.2.1`), `NoBLE v1.0`, `No802154 v1.0`, `NoChronos v1.1`, NVS-disciplined 5G NR SSB/MIB+SIB1, and an `810 MHz` live RF spectrum analyzer — running on bare ESP32-S3 silicon with zero external radio hardware, in `515.9 KiB` (`528,272 B`).**
+**Twelve complete receive-only physical-layer SDR stacks plus a canary-gated microSD App Vault and lossless RF data recorder — adding `NoBTClassic v1.0.0` (bare ESP32-S3 raw-IQ `80/40 MS/s` simultaneous 69-ch / 35-ch Bluetooth Classic BR/EDR wideband FHSS receiver, `8.3 KiB`, `0 B` `.bss`, `222/222` live `80 MS/s` spans, `85` BCH(64,30) hits, live AFH Wi-Fi Ch 6 avoidance hole) and `NoDECT v1.1.0` (`5.0 KiB`, `0 B` `.bss`, `16` live US DECT 6.0 R-CRC-16 decodes across 2 cells, `+0.864 MHz` guard-gap LO + IQ DC removal unblinding Ch 2 by `-26.91 dB` on Watcher and `-20.87 dB` on M5StickS3), alongside `NoPresence v1.0`, `NoAperture` (`NoRadar v1.2.1`), `NoBLE v1.0`, `No802154 v1.0`, `NoChronos v1.1`, NVS-disciplined 5G NR SSB/MIB+SIB1, and an `810 MHz` live RF spectrum analyzer — running on bare ESP32-S3 silicon with zero external radio hardware, in `526.8 KiB` (`539,408 B`).**
 
-![NoDECT v1.0 Live US DECT 6.0 R-CRC-16 Decode & 10-Ch EU Control (v9.0.0)](docs/figures/fig9_nodect_dect6_wideband.png)
+![NoBTClassic v1.0 Simultaneous 69-Ch 80 MS/s BT Classic BR/EDR FHSS Receiver (v10.0.0)](docs/figures/fig10_nobtclassic_wideband_fhss.png)
 
 ---
 
-## Live Hardware Breakthroughs (`v9.0.0`, Zero External SDR)
+## Live Hardware Breakthroughs (`v10.0.0`, Zero External SDR)
 
-Across both bare ESP32-S3 platforms (Seeed SenseCAP Watcher and M5StickS3, zero external LNA/SDR/dongle): **`308 / 308` cumulative live `80 MS/s` (`320 MB/s`) 3-bank gapless DMA spans succeeded (`100.0%`: `187/187` Watcher + `121/121` M5StickS3)**, and **`38 / 38` Watcher dual-OTA sweeps returned automatically** (**`37` clean completions**, **`1` pre-fix `v5 seq=26` CB catch**, **`0` CB trips on `v6–v9`**).
+Across both bare ESP32-S3 platforms (Seeed SenseCAP Watcher and M5StickS3, zero external LNA/SDR/dongle): **`530 / 530` cumulative live `80 MS/s` (`320 MB/s`) 3-bank gapless DMA spans succeeded (`100.0%`: `305/305` Watcher + `225/225` M5StickS3)**, and **`41 / 41` Watcher dual-OTA sweeps returned automatically** (**`40` clean completions**, **`1` pre-fix `v5 seq=26` CB catch**, **`0` CB trips on `v6–v10`**).
 
-### 0a. `NoDECT v1.0.0` — Live On-Air US DECT 6.0 R-CRC-16 RFP Beacon Decode & 10-Ch EU Control
-A receive-only ETSI EN 300 175-2/3 DECT GFSK/TDMA stack ([`P1R4N351/NoDECT v1.0.0`](https://github.com/P1R4N351/NoDECT), **`4,710 B` `.text+.rodata`, `0 B` `.bss`, zero `malloc`, `<= 60` lines/fn**) performing simultaneous 5-ch US DECT 6.0 (`16 -> 4 MS/s`, 31-tap Blackman FIR) and 10-ch EU DECT (`40 -> 4 MS/s`, 47-tap Blackman FIR) reception with 4-phase Gaussian `BT=0.5` S-field matched filtering, `O(1)` prefix-sum local CFO cancellation (`±250 kHz`), R-CRC-16 (`0x0589`, `^ 0x0001`), and salted FNV-1a 16-bit RFPI hashing (raw 40-bit RFPIs never emitted):
+### 0. `NoBTClassic v1.0.0` — Live 69-Ch `80 MS/s` BT Classic BR/EDR FHSS & AFH Wi-Fi Ch 6 Hole
+A receive-only Bluetooth Core 5.4 BR/EDR wideband FHSS receiver ([`P1R4N351/NoBTClassic v1.0.0`](https://github.com/P1R4N351/NoBTClassic), **`8,544 B` `.text+.rodata`, `0 B` `.bss`, zero `malloc`, `<= 60` lines/fn**) using a mixed-radix 2×-oversampled 4-tap WOLA polyphase DFT (`M=80` `5×16` FFT for 69 ch @ `80 MS/s`; `M=40` `5×8` FFT for 35 ch @ `40 MS/s`), exact `BCH(64,30)` (`0x585713DA9`) with Barker bit-0/bit-63 disambiguation, 54-bit `1/3`-FEC header verification, `BR`/`EDR`/`ID` classification, steady-plateau OLS `h ∈ [0.24, 0.365]` BLE gate, and salted FNV-1a 16-bit `piconet_hash16` (raw LAP/payload never stored or emitted):
 
-- **SenseCAP Watcher `seq=37` (6th-floor indoor workshop, US6 `1920–1930 MHz`, `41.982 s`, `22` caps @ `16 MS/s`, `g=52`, `697 B` strict RFC-8259 SD record, `sha256=6a3417a5...`):**
-  - **`sync=8` (`Ch 1: 6`, `Ch 3: 2`), `crc=2`, `rfp=2`, `pp=0`** — live bare ESP32-S3 decode of **two `Qt` dummy-bearer RFP beacons on Ch 3 (`1923.264 MHz`)**: `sn=0, cn=9, pscn=31, mask=64`, `rho=0.843/0.855`, `snr=12.83/13.52 dB`, `cfo=-11,619/-9,419 Hz`, **FM deviation `328.6/323.1 kHz`**. Zero raw RFPIs emitted (`id=0x0000`, `clusters=[]` because `Qt` carries Static System Info rather than `Nt`).
-  - Channel burst counts: `Ch 0: 163`, `Ch 1: 101` (peak `-31.34 dBFS`), `Ch 2: 0` (LO DC leak `-28.47 dBFS`), `Ch 3: 509` (peak `-43.58 dBFS`), `Ch 4: 2,622` (peak `-40.13 dBFS`).
-- **M5StickS3 baseline (US6 `21` caps @ `16 MS/s`, EU `11` caps @ `40 MS/s`, `g=52`, Bruce restored post-test):**
-  - US6: `0` sync / `0` R-CRC indoors; observed matching Ch 4 burst elevation (`1,997` blocks, peak `-42.45 dBFS`) and Ch 3 (`362` blocks, peak `-48.00 dBFS`).
-  - EU control (`1880–1900 MHz` in North America): clean `-55.6 dBFS` noise floor on non-DC channels, `0` sync / `0` R-CRC.
-- **`NoDECT v1.1` LO placement discovery:** US6 LO `1925.000 MHz` parked internal LO DC leak directly inside Ch 2 (`1924.992 MHz`, `-8 kHz` offset), and EU LO `1890.000 MHz` straddled Ch 4/5 (`-33.35/-40.83 dBFS`). Next revision should offset LO by `+0.864 MHz` into the inter-channel guard gap and add a DC notch.
-- **Host verification (`-std=c11 -O2 -Wall -Wextra -Werror -Wconversion`):** `5/5` PASS — `64/64` R-CRC-16 single-bit flips rejected, `2/2` RFP+PP @ AWGN+CFO (`+136.3k/-134.9k Hz`), `5-ch US 16M` `[1,0,1,0,1]`, `10-ch EU 40M` `3/3` (`0` empty FP), `6/6` fault injections rejected.
+- **SenseCAP Watcher `seq=39` (`75.120 s`, `g=44`, `3,703 B` strict RFC-8259 SD record, `sha256=7974906e...`):**
+  - **`c80=118/118`, `c40=107`, `ac=73` (`br=51, edr=5, id=17`)**, `giac=0, liac=0, hops=0, odd=5, even=14`.
+  - **`3` distinct salted `piconet_hash16` IDs across `32` active channels:** `0x865b` (`ch 0,10,15,55,61,62,64,66,77,78`, EDR on `ch 55`, two-crystal split `+15.32..+17.92 ppm` vs `-9.73..-10.93 ppm` + `ID` bursts `-5.20..+0.48 ppm`), `0x0712` (`ch 2,69,78`, `fec=18/18`, `+1.58..+8.47 ppm`), `0x67e2` (`ch 70`, `fec=18/18`, `err=1`, `+5.13 ppm`).
+  - **Live AFH Wi-Fi Ch 6 avoidance hole:** **`ch 23..53 = 0/73` BCH(64,30) hits** directly across the `-37.9 dBFS` Wi-Fi Ch 6 hump (peak `ch 34`, `2436 MHz`).
+- **M5StickS3 live (`g=52`, Bruce restored post-test):**
+  - **`c80=104/104`, `c40=90`, `ac=12` (`br=10, edr=2`, `12/12 fec=18/18`)**, `odd=0, even=44, hops=0`. Single piconet `0xfaaf` across `8` channels (`20,58,62,63,64,66,70,72`), BR `-0.99..-3.61 ppm` vs EDR `+11.86/+12.66 ppm`. Same `ch 23..53` hole (`0/12`, peak `-36.2 dBFS` @ `ch 46`).
+- **Honest `v1.1` notes:** dual-phase (`ph=0/1`) hits on the same channel within `<= 2 µs` need deduplication; coarse `ch_bursts` admits some BLE advertising bursts (e.g. `ch 24` = BLE Ch 38) that `BCH(64,30)` + `18/18` FEC cleanly rejects; `BR` `pv=0.2..1.0` likely reflects `POLL`/`NULL` end-of-frame ramp-down or elevated `hv`; intra-capture `625 µs` hop-pairs were `0/0` (expected for `1,152 µs` bursts).
+- **Host verification (`-std=c11 -O2 -Wall -Wextra -Werror -Wconversion`):** `6/6` PASS — GIAC `0x475c58cc73345e72` (`64/64` 1-bit fixed), FFT `max_err=8.79e-06`, 80M 69-ch `5/5` (BLE `h=0.50` rej), 40M `625 µs` hop-pair, bit-63 fix + `18/18` FEC, `6/6` fault injections.
+
+![NoDECT v1.1 16 Live US DECT 6.0 R-CRC-16 Decodes & Dual-Board Ch 2 Unblind](docs/figures/fig9_nodect_dect6_wideband.png)
+
+### 0a. `NoDECT v1.1.0` — `16` Live US DECT 6.0 R-CRC-16 Decodes & Dual-Board Ch 2 Unblind
+A receive-only ETSI EN 300 175-2/3 DECT GFSK/TDMA stack ([`P1R4N351/NoDECT v1.1.0`](https://github.com/P1R4N351/NoDECT), **`5,040 B` `.text+.rodata`, `0 B` `.bss`, zero `malloc`, `<= 60` lines/fn**) performing simultaneous 5-ch US DECT 6.0 (`16 -> 4 MS/s`, 31-tap Blackman FIR) and 10-ch EU DECT (`40 -> 4 MS/s`, 47-tap Blackman FIR) reception with `+0.864 MHz` guard-gap LO offset (`1925.856 MHz` US6 / `1889.568 MHz` EU), capture-wide IQ DC mean removal, 4-phase Gaussian `BT=0.5` S-field matched filtering, `O(1)` prefix-sum local CFO cancellation (`±250 kHz`), R-CRC-16 (`0x0589`, `^ 0x0001`), and salted FNV-1a 16-bit RFPI hashing (raw 40-bit RFPIs never emitted):
+
+- **SenseCAP Watcher `seq=37` (`v1.0.0`, `41.982 s`, `22` caps, `697 B` SD record):** `sync=8` (`Ch 1: 6, Ch 3: 2`), **`crc=2, rfp=2, pp=0`** — **Cell 1 `Qt` on Ch 3 (`1923.264 MHz`)**: `sn=0, cn=9, pscn=31, mask=64`, `rho=0.843/0.855`, `snr=12.83/13.52 dB`, `cfo=-11,619/-9,419 Hz`, `dev=328.6/323.1 kHz`.
+- **SenseCAP Watcher `seq=38` (`v1.0.0`, `42.661 s`, `22` caps, `lkc=1`, `1,538 B` SD record, `sha256=e2b600c9...`):** `sync=14` (`Ch 0: 10, Ch 1: 4`), **`crc=10, rfp=10, pp=0`** — **distinct Cell 2 `Qt` on Ch 0 (`1928.448 MHz`)**: `sn=2, cn=48, pscn=39, mask=336`, `rho=0.903–0.958`, `snr=14.88–18.65 dB`, `cfo=-40,208..-27,700 Hz`, `dev=230.5–248.6 kHz`. Ch 2 blinded at `-28.00 dBFS` (`0` bursts).
+- **SenseCAP Watcher `seq=40` (`v1.1.0` A/B, `42.235 s`, `17` caps, `913 B` SD record, `sha256=e0034297...`):** **`ch_db[2]: -28.00 -> -54.91 dBFS` (`-26.91 dB` vs `seq=38`; `-26.44 dB` vs `seq=37`), bursts `0 -> 364`, S-field syncs `0 -> 2`**, while repeating Cell 2 `Qt` on Ch 0 (**`crc=4/10, rfp=4, pp=0`**, `rho=0.920–0.947`, `snr=14.57–18.53 dB`, `dev=233.0–242.5 kHz`).
+- **M5StickS3 (`v1.0.0` -> `v1.1.0`, `g=52`, Bruce restored post-test):** US6 Ch 2 dropped **`-20.87 dB` (`-33.76 -> -54.63 dBFS`), bursts `0 -> 12`** (`sync=0, crc=0` indoors); EU control (`1880–1900 MHz`, `11` caps @ `40 MS/s`) clean `-55.6 dBFS` floor, `0` sync / `0` R-CRC.
+- **Host verification (`-std=c11 -O2 -Wall -Wextra -Werror -Wconversion`):** `6/6` PASS — `64/64` R-CRC-16 flips rejected, `2/2` RFP+PP @ AWGN+CFO (`136282/-134897 Hz`), `5-ch US 16M` `[1,0,1,0,1]`, `10-ch EU 40M` `3/3`, `6/6` fault injections, **Test 6 `dc_spike_guard_gap` (`+120/-80 LSB` DC removed at `1925.856 MHz`, `0` adj false)**
 
 ![NoPresence v1.0 Bare ESP32-S3 Raw-IQ Passive Wi-Fi Sensing & Empty-Room Control (v9.0.0)](docs/figures/fig8_nopresence_wifi_microdoppler.png)
 
@@ -37,7 +48,7 @@ A new receive-only blind IEEE 802.11-2020 `L-STF + L-LTF` OFDM sensing stack ([`
   - **Controlled empty-room confounder finding (Watcher `seq=36`, Ch 6 `2437 MHz`, `63.925 s`, `g=48`, `3,895 B` SD record):** `tri80 = 23/23` (`Ch 1/6/11` hits `[2, 9, 0]`, `db = [-25.02, -21.44, -22.99]`; cumulative **`69/69` `80M` spans**), `c40 = 925`, `fr = 170`, **`n_links = 12` (saturated)**, `dom = 57` (`54.683 s`, `1.02 Hz`, `-9.44 ppm`), **`csi_rms_diff = 0.6524`, `amp_cv = 0.301`, `eigen_ratio = 0.6357`, `state = ACTIVE_MOTION`, `resp = 25.2 BPM / 10.59 dB (FAP = 0.0193)`**. With zero human motion in the empty workshop, zero-MAC `±3 ppm` CFO clustering alone merged distinct transmitters or beam/power states in a dense 12-AP environment (`links 8 & 10` sat at `-4.90` & `-4.82 ppm`, only `0.08 ppm` apart), producing false motion variance and a marginal Lomb-Scargle spur. `NoPresence v1.1` requires tighter joint `(CFO, |H|)` disambiguation, higher SNR/rate gating, or a per-room baseline before claiming empty-vs-occupied discrimination.
 - **Host verification (`-std=c11 -O2 -Wall -Wextra -Werror -Wconversion`):** `80/80` static empty (`STATIC_EMPTY`, `clean_err=21.9 Hz`, `fap=1.000`), **`16.80 BPM` breathing human (`exp 16.8`, `30.7 dB`, `FAP=7.43e-42`, `eig=0.91`, `STATIONARY_PRESENCE`)**, dual-AP zero-MAC (`19.20 BPM`), walking motion (`ACTIVE_MOTION`, `rms=0.771`), `tri80m` `3/3`, fault injections `6/6` rejected (`0` false triggers).
 
-![810 MHz Live RF Spectrum, Rooftop LTE Clusters & NoBLE 2.4 GHz Span (v9.0.0)](docs/figures/fig1_810mhz_esp32s3_spectrum.png)
+![810 MHz Live RF Spectrum, Rooftop LTE Clusters & NoBLE/NoBTClassic 2.4 GHz Span (v10.0.0)](docs/figures/fig1_810mhz_esp32s3_spectrum.png)
 
 ### 1. `NoAperture` Live `dual_lock=1` (`NoRadar v1.2.1`) & Canary-Gated SD App Vault
 Fixing all three root causes uncovered by the honest `v6.0.0` `seq=33` null produced the **first live bare ESP32-S3 `dual_lock=1` dual-carrier synthetic-aperture cellular interferometer capture (`seq=35`)**, loaded directly out of `/sdcard/piranesi/apps/piranesi-radar.bin` without rebooting the host firmware:
@@ -119,18 +130,18 @@ A receive-only IEEE 802.15.4-2020 O-QPSK half-sine DSSS receiver (`6,704 B` `.te
 
 ---
 
-## Eleven-Stack Footprint & Empirical Ablations (`ESP-IDF v6.1.1`, `no_tx.cmake`: PASS, `canary`: OK)
+## Twelve-Stack Footprint & Empirical Ablations (`ESP-IDF v6.1.1`, `no_tx.cmake`: PASS, `canary`: OK)
 
-![Piranesi-SDR-Suite v9.0.0 Footprint & Ablations](docs/figures/fig6_nine_frontiers_footprint.png)
+![Piranesi-SDR-Suite v10.0.0 Footprint & Ablations](docs/figures/fig6_nine_frontiers_footprint.png)
 
-Combined 11 PHY stacks: **`132,135 B` (`129.04 KiB`) `.text+.rodata`**, **`131 B` `.bss`**. Runner + CLI + SD Vault (`app_main + sdr_runner + sdr_sd`): **`59,389 B` (`58.00 KiB`)**.
+Combined 12 PHY stacks: **`141,009 B` (`137.70 KiB`) `.text+.rodata`**, **`131 B` `.bss`**. Runner + CLI + SD Vault (`app_main + sdr_runner + sdr_sd`): **`63,075 B` (`61.60 KiB`)**.
 
 | Target / Variant | Binary Size | OTA Free | SHA-256 | `no_tx` / Canary |
 |---|---:|---:|---|---|
-| **SenseCAP Watcher (`piranesi-sdr`)** | **`528,272 B`** (`0x80f90`) | `91.6%` | `ac836983a96b2d918866f0f11a98b2eaa6f64945eafca637cef8b77e91551142` | `PASS` / `OK` |
-| **SenseCAP Watcher (`piranesi-ble`)** | **`528,064 B`** (`0x80ec0`) | `91.6%` | `97e161c89330872fd750ddf1a43c14fe271d291e1e3f8bf13186586020c209be` | `PASS` / `OK` |
-| **SenseCAP Watcher (`piranesi-radar`)** | **`528,128 B`** (`0x80f00`) | `91.6%` | `f4355754e2de47bb7e4a1c2c42191bb1cf6970c3ac0dea252d4356ed623e623f` | `PASS` / `OK` |
-| **M5StickS3 (`piranesi-sdr`)** | **`414,144 B`** (`0x651c0`) | `86.8%` | `7fcedd6d14999ccbb0ca6ebba52c7ecc7a8c1f8df29c619e51fdabb2508a8bba` | `PASS` / `OK` |
+| **SenseCAP Watcher (`piranesi-sdr`)** | **`539,408 B`** (`0x83b10`) | `91.4%` | `adfefc778568834111ccb2f260e17ed58d09bfbcf1ccbdb624a79c6c83a69d56` | `PASS` / `OK` |
+| **SenseCAP Watcher (`piranesi-ble`)** | **`539,184 B`** (`0x83a30`) | `91.4%` | `862d9303b3b813e7b7a99578d72c0271b6d47c344b660656c3e89fc5e3f2aa8a` | `PASS` / `OK` |
+| **SenseCAP Watcher (`piranesi-radar`)** | **`539,232 B`** (`0x83a60`) | `91.4%` | `924ac8251a3a3dce52bcd8a436552c944de3e75a000a80f6b2dbee4d027762cb` | `PASS` / `OK` |
+| **M5StickS3 (`piranesi-sdr`)** | **`425,248 B`** (`0x67d20`) | `86.5%` | `65f8e358357f81ac04201c14b4f81e233c2c1b469f73044c52e4b2dccd619a50` | `PASS` / `OK` |
 
 | Frontier | Standalone Repo / PR | `.text + .rodata` | Max DSP Stack | Verification |
 |---|---|---:|---:|---|
@@ -139,11 +150,12 @@ Combined 11 PHY stacks: **`132,135 B` (`129.04 KiB`) `.text+.rodata`**, **`131 B
 | DJI OcuSync / DroneID | [`P1R4N351/NoDroneID`](https://github.com/P1R4N351/NoDroneID) | `11.1 KiB` | `208 B` (`bcjr_siso_sliding`) | `7,200/7,200` OTA DJI Mini 2; `0/20` → `18/20` rescue |
 | **`NoPresence v1.0.0` (Wi-Fi OFDM)** | **[`P1R4N351/NoPresence`](https://github.com/P1R4N351/NoPresence) (`v1.0.0`)** | **`10.5 KiB`** | **`<= 60` lines/fn, `0 B` `.bss`** | **Host `16.80 BPM` (`30.7 dB`); `69/69` live tri-ch `80M`; `seq=36` empty-room confounder** |
 | 2.4 GHz LoRa / ELRS | [`P1R4N351/NoLoRa-2.4`](https://github.com/P1R4N351/NoLoRa-2.4) | `8.9 KiB` | Zero heap | 3-bank gapless `46,080`-sample CSS demod |
+| **`NoBTClassic v1.0.0` (BR/EDR FHSS)** | **[`P1R4N351/NoBTClassic`](https://github.com/P1R4N351/NoBTClassic) (`v1.0.0`)** | **`8.3 KiB`** | **`<= 60` lines/fn, `0 B` `.bss`** | **`222/222` live `80M`, `85` BCH hits, AFH Ch 6 hole (`0` hits)** |
 | NASA DSN S-Band | [`P1R4N351/NoDSN`](https://github.com/P1R4N351/NoDSN) (`v1.1`) | `7.0 KiB` | `608 B` (`dsn_viterbi`) | Dual-basis `RS(255,223)` + `-8.2 dB` DC-notch ablation |
 | **BLE `1M/2M` + Blind Data-Hop** | **[`P1R4N351/NoBLE`](https://github.com/P1R4N351/NoBLE) (`v1.0.0`)** | **`6.9 KiB`** | **`256 B`** | **`144/144` live `80M`, `53` CRC-24 1M, `2` dhop, `625 µs` `24 MHz` hop-pair** |
 | IEEE 802.15.4 (Zigbee/Thread/Matter) | [`P1R4N351/No802154`](https://github.com/P1R4N351/No802154) (`v1.0.0`) | `6.5 KiB` | `160 B` | 3-ch `16M` `3/3`, 6-ch `40M` `4/4`, `720` live dwells (`seq=26`) |
+| **`NoDECT v1.1.0` (US6 / EU DECT)** | **[`P1R4N351/NoDECT`](https://github.com/P1R4N351/NoDECT) (`v1.1.0`)** | **`4.9 KiB`** | **`<= 60` lines/fn, `0 B` `.bss`** | **`6/6` host; `16` live US6 R-CRC-16; Ch 2 `-26.91/-20.87 dB` unblind** |
 | nRF24 / Unifying / ANT+ | [`P1R4N351/NoShockBurst`](https://github.com/P1R4N351/NoShockBurst) | `4.8 KiB` | Zero heap | 1/2 Mbps GFSK E2E |
-| **`NoDECT v1.0.0` (US6 / EU DECT)** | **[`P1R4N351/NoDECT`](https://github.com/P1R4N351/NoDECT) (`v1.0.0`)** | **`4.6 KiB`** | **`<= 60` lines/fn, `0 B` `.bss`** | **`5/5` host (`64/64` flips); live Watcher `seq=37` `crc=2` `Qt` RFP beacon** |
 | CCSDS S-Band | [`P1R4N351/NoSBand`](https://github.com/P1R4N351/NoSBand) | `3.4 KiB` | `608 B` (`ccsds_viterbi_decode`) | `r=1/2 K=7` Viterbi + ASM |
 
 Upstream Bruce firmware PR: [`BruceDevices/firmware#3268`](https://github.com/BruceDevices/firmware/pull/3268).
@@ -178,17 +190,18 @@ Upstream Bruce firmware PR: [`BruceDevices/firmware#3268`](https://github.com/Br
 python3 scripts/plot_showcase.py
 ```
 
-- [`data/nodect_live.json`](data/nodect_live.json) — `NoDECT v1.0.0` DSP footprint, `5/5` host verification (`64/64` R-CRC-16 flips, `6/6` fault injections), live **Watcher `seq=37` US6 on-air R-CRC-16 `Qt` RFP beacon decode (`crc=2, rfp=2, dev=328.6/323.1 kHz`)**, M5StickS3 US6/EU baseline, and `v1.1` LO guard-gap lesson.
+- [`data/nobtclassic_live.json`](data/nobtclassic_live.json) — `NoBTClassic v1.0.0` DSP footprint (`8,544 B / 0 B .bss`), `6/6` host tests (`FFT err=8.79e-6`), live Watcher `seq=39` (`118/118` `80M`, `ac=73`, `32` ch, `3` piconets) + M5StickS3 (`104/104` `80M`, `ac=12`, `8` ch, `0xfaaf`), AFH Ch 6 avoidance hole (`ch 23..53 = 0 hits`), and `v1.1` refinement notes.
+- [`data/nodect_live.json`](data/nodect_live.json) — `NoDECT v1.1.0` DSP footprint (`5,040 B / 0 B .bss`), `6/6` host verification (`64/64` flips, Test 6 DC `+120/-80 LSB`), live Watcher `seq=37` (Cell 1, `2/8`), `seq=38` (Cell 2, `10/14`), and `seq=40` (`v1.1.0`, `4/10`, Ch 2 `-26.91 dB`, `0->364` bursts, `0->2` syncs) + M5StickS3 `v1.0/v1.1` (`-20.87 dB`).
 - [`data/nopresence_wifi_live.json`](data/nopresence_wifi_live.json) — `NoPresence v1.0.0` DSP architecture, bring-up ablations (`11→10`-bit fix, `8.7×` phasor speedup), 6 host tests, 2 live `M5StickS3` `60 s` epochs, and **Watcher `seq=36` empty-room control (`23/23` `80M`, `12/12` links, `rms=0.6524`)**; zero MAC/BSSID/SSID/payload.
-- [`data/watcher_sdcard_vault.json`](data/watcher_sdcard_vault.json) — 3-app `/sdcard/piranesi/apps/` inventory, Delta #27 live canary rejection proof, non-reboot `sd_load_app` uptimes, paced `v9.0.0` `/watcher/ota/sdr.bin` stage, lossless SD records (`seq=34..37`), sanitized `manifest.ndjson`, and `free_internal` restore constraint.
+- [`data/watcher_sdcard_vault.json`](data/watcher_sdcard_vault.json) — 3-app `/sdcard/piranesi/apps/` inventory, Delta #27 live canary rejection proof, non-reboot `sd_load_app` uptimes, paced `v9/v10` `/watcher/ota/sdr.bin` stages, lossless SD records (`seq=34..40`), sanitized `manifest.ndjson`, and `free_internal` restore constraint.
 - [`data/watcher_noaperture_80m.json`](data/watcher_noaperture_80m.json) — `NoRadar v1.2.1` host tests, historical `seq=33` null, and **live `seq=35` `dual_lock=1` 48-tap `dirty_db` / `clean_db` (`6.05×` FWHM, 4 reflectors, honest `xcoh=-7.46 dB`)**.
 - [`data/watcher_noble_wideband.json`](data/watcher_noble_wideband.json) — `NoBLE v1.0.0` host tests and live `seq=31` + `seq=32` + **`seq=34` (SD-loaded, `1,394 B`, `len=32` crystal cluster)**; `53` CRC-24 1M, `144/144` `80 MS/s` spans, zero MAC/AA/payload.
 - [`data/watcher_810mhz_spectrum.json`](data/watcher_810mhz_spectrum.json) — 406-point (`1842–2651 MHz`) measured Welch PSD & `24.0 MHz` harmonic comb.
 - [`data/watcher_rooftop_census_chronos.json`](data/watcher_rooftop_census_chronos.json) — `seq=15..18` RF linearity ablation, `seq=24` vs `seq=27` 5-MHz ablation, and 11-point `NoChronos` metrology.
 - [`data/watcher_noradar_bistatic.json`](data/watcher_noradar_bistatic.json) — Delta #27 host MTI verification, live `seq=19` & `seq=30` `40 MS/s` 48-tap PDPs, MIMO, and `16×16` Range-Doppler crops.
 - [`data/watcher_no802154_wideband.json`](data/watcher_no802154_wideband.json) — `No802154 v1.0.0` host tests, `seq=26` pre-fix seam-overflow forensics, and live `720`-dwell `Ch 11..26` survey.
-- [`data/watcher_campaign_log.json`](data/watcher_campaign_log.json) — all `38` dual-OTA auto-returns (`37` clean sweeps + `1` historical CB catch), 4 `v9.0.0` binary SHA-256s, and ELF object breakdown.
-- Prebuilt binaries and `SHA256SUMS.txt` are attached to the [`v9.0.0` GitHub Release](https://github.com/P1R4N351/Piranesi-SDR-Suite/releases/tag/v9.0.0).
+- [`data/watcher_campaign_log.json`](data/watcher_campaign_log.json) — all `41` dual-OTA auto-returns (`40` clean sweeps + `1` historical CB catch), 4 `v10.0.0` binary SHA-256s, and ELF object breakdown.
+- Prebuilt binaries and `SHA256SUMS.txt` are attached to the [`v10.0.0` GitHub Release](https://github.com/P1R4N351/Piranesi-SDR-Suite/releases/tag/v10.0.0).
 
 ## License
 

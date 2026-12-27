@@ -82,7 +82,7 @@ static void write_pres_section(FILE *fp, const sdr_run_result_t *res)
 void sdr_dump_pres_json(const sdr_run_result_t *res, const char *app_name, FILE *fp)
 {
 	if (!res || !fp) return;
-	fprintf(fp, "{\"v\":\"9.0.0\",\"app\":\"%s\"", app_name ? app_name : "piranesi-sdr");
+	fprintf(fp, "{\"v\":\"10.0.0\",\"app\":\"%s\"", app_name ? app_name : "piranesi-sdr");
 	write_pres_section(fp, res);
 	(void)fputs("}\n", fp);
 	(void)fflush(fp);
@@ -141,8 +141,62 @@ static void write_dect_section(FILE *fp, const sdr_run_result_t *res)
 void sdr_dump_dect_json(const sdr_run_result_t *res, const char *app_name, FILE *fp)
 {
 	if (!res || !fp) return;
-	fprintf(fp, "{\"v\":\"9.0.0\",\"app\":\"%s\"", app_name ? app_name : "piranesi-sdr");
+	fprintf(fp, "{\"v\":\"10.0.0\",\"app\":\"%s\"", app_name ? app_name : "piranesi-sdr");
 	write_dect_section(fp, res);
+	(void)fputs("}\n", fp);
+	(void)fflush(fp);
+}
+
+static void write_btcl_section(FILE *fp, const sdr_run_result_t *res)
+{
+	const nobtcl_run_result_t *b = &res->btcl;
+	fprintf(fp, ",\"btcl\":{\"g\":%d,\"c80\":%u,\"sp\":%u,\"c40\":%u"
+		",\"ac\":%" PRIu32 ",\"giac\":%" PRIu32 ",\"liac\":%" PRIu32
+		",\"br\":%" PRIu32 ",\"edr\":%" PRIu32 ",\"id\":%" PRIu32
+		",\"odd\":%" PRIu32 ",\"even\":%" PRIu32 ",\"ch_db\":",
+		(int)b->gain, (unsigned)b->caps_80m, (unsigned)b->span80_ok,
+		(unsigned)b->caps_40m, b->ac_hits, b->giac_hits, b->liac_hits,
+		b->br_hits, b->edr_hits, b->id_hits, b->odd_bursts, b->even_bursts);
+	write_farr(fp, b->ch_db, (int)NOBTCL_NUM_CH, 1);
+	(void)fputs(",\"ch_bursts\":[", fp);
+	for (uint32_t i = 0u; i < NOBTCL_NUM_CH; i++) {
+		fprintf(fp, "%s%u", i ? "," : "", (unsigned)b->ch_bursts[i]);
+	}
+	(void)fputs("],\"ch_ac\":[", fp);
+	for (uint32_t i = 0u; i < NOBTCL_NUM_CH; i++) {
+		fprintf(fp, "%s%u", i ? "," : "", (unsigned)b->ch_ac[i]);
+	}
+	(void)fputs("],\"pkts\":[", fp);
+	for (uint8_t i = 0u; i < b->n_pkts; i++) {
+		const nobtcl_pkt_t *p = &b->pkts[i];
+		fprintf(fp, "%s{\"ch\":%u,\"kind\":%u,\"cls\":\"%s\",\"fec\":%u,\"err\":%u,\"h16\":\"0x%04x\",\"snr\":",
+			i ? "," : "", (unsigned)p->ch, (unsigned)p->kind,
+			nobtcl_cls_name(p->cls), (unsigned)p->fec_ok, (unsigned)p->bit_errs,
+			(unsigned)p->piconet_hash16);
+		write_fnum(fp, p->snr_db, 1);
+		(void)fputs(",\"cfo_ppm\":", fp); write_fnum(fp, p->cfo_ppm, 2);
+		(void)fputs(",\"h\":", fp); write_fnum(fp, p->mod_h, 3);
+		(void)fputs(",\"pv\":", fp); write_fnum(fp, p->pay_var, 3);
+		(void)fputc('}', fp);
+	}
+	(void)fputs("],\"hops\":[", fp);
+	for (uint8_t i = 0u; i < b->n_hops; i++) {
+		const nobtcl_hop_pair_t *h = &b->hops[i];
+		fprintf(fp, "%s{\"a\":%u,\"b\":%u,\"cls\":\"%s\",\"h16\":\"0x%04x\",\"dt_us\":",
+			i ? "," : "", (unsigned)h->ch_a, (unsigned)h->ch_b,
+			nobtcl_cls_name(h->cls), (unsigned)h->piconet_hash16);
+		write_fnum(fp, h->dt_us, 1);
+		(void)fputs(",\"cfo_ppm\":", fp); write_fnum(fp, h->cfo_ppm, 2);
+		(void)fputc('}', fp);
+	}
+	(void)fputs("]}", fp);
+}
+
+void sdr_dump_btcl_json(const sdr_run_result_t *res, const char *app_name, FILE *fp)
+{
+	if (!res || !fp) return;
+	fprintf(fp, "{\"v\":\"10.0.0\",\"app\":\"%s\"", app_name ? app_name : "piranesi-sdr");
+	write_btcl_section(fp, res);
 	(void)fputs("}\n", fp);
 	(void)fflush(fp);
 }
@@ -462,6 +516,7 @@ static void write_other_section(FILE *fp, const sdr_run_result_t *res)
 
 static const char *pick_run_tag(const sdr_run_result_t *res)
 {
+	if (res->btcl_active) return "btcl";
 	if (res->dect_active) return "dect";
 	if (res->pres_active) return "pres";
 	if (res->ble_active) return "ble";
@@ -486,12 +541,13 @@ bool sdr_sd_save_run(const sdr_run_result_t *res, const char *app_name,
 	(void)snprintf(dst_path, sizeof(dst_path), "%s/%s", SDR_SD_DATA_DIR, fname);
 	FILE *fp = fopen(tmp_path, "wb");
 	if (!fp) return false;
-	fprintf(fp, "{\"v\":\"9.0.0\",\"app\":\"%s\",\"seq\":%" PRIu32
+	fprintf(fp, "{\"v\":\"10.0.0\",\"app\":\"%s\",\"seq\":%" PRIu32
 		",\"mode\":\"%s\",\"band\":%u,\"ok\":%s,\"elapsed_ms\":%" PRIu32
 		",\"reason\":\"%s\"",
 		app_name ? app_name : "piranesi-sdr", res->seq, sdr_mode_name(res->mode),
 		(unsigned)res->band, res->ok ? "true" : "false", res->elapsed_ms, res->reason);
-	if (res->dect_active) write_dect_section(fp, res);
+	if (res->btcl_active) write_btcl_section(fp, res);
+	else if (res->dect_active) write_dect_section(fp, res);
 	else if (res->pres_active) write_pres_section(fp, res);
 	else if (res->ble_active) write_ble_section(fp, res);
 	else if (res->ap_active) write_ap_section(fp, res);

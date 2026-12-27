@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: AGPL-3.0-or-later */
-/* NoDECT v1.0.0: Bare ESP32-S3 receive-only DECT 6.0 / EU DECT GFSK/TDMA DSP.
- * Exact 10-bit esp_sdr_rx IQ unpack (I=[19:10], Q=[9:0], -512..+511), zero malloc, 0 B .bss. */
+/* NoDECT v1.1.0: Bare ESP32-S3 receive-only DECT 6.0 / EU DECT GFSK/TDMA DSP.
+ * Exact 10-bit esp_sdr_rx IQ unpack (I=[19:10], Q=[9:0], -512..+511), zero malloc, 0 B .bss.
+ * v1.1.0: capture-wide IQ DC mean removal before down-mixing. */
 #include "nodect.h"
 
 #include <math.h>
@@ -162,6 +163,19 @@ void nodect_dissect_afield(const uint8_t a[8], nodect_frame_t *fr)
 	}
 }
 
+static void compute_iq_mean(const uint32_t *words, int n_words, float *mi_out, float *mq_out)
+{
+	double si = 0.0, sq = 0.0;
+	for (int i = 0; i < n_words; i++) {
+		const uint32_t w = words[i];
+		si += (double)unpack_i10(w);
+		sq += (double)unpack_q10(w);
+	}
+	const double inv = (n_words > 0) ? (1.0 / (double)n_words) : 0.0;
+	*mi_out = (float)(si * inv);
+	*mq_out = (float)(sq * inv);
+}
+
 int nodect_mix_decim_4m(const nodect_ws_t *ws, const uint32_t *words, int n_words,
 			int dec, float mix_hz, float *out_4m, int max_out)
 {
@@ -175,6 +189,8 @@ int nodect_mix_decim_4m(const nodect_ws_t *ws, const uint32_t *words, int n_word
 	const float fs_in = is40 ? NODECT_FS_40M : NODECT_FS_16M;
 	const float dph = -ND_TWO_PI * mix_hz / fs_in;
 	const float dcr = cosf(dph), dci = sinf(dph);
+	float mi_dc = 0.0f, mq_dc = 0.0f;
+	compute_iq_mean(words, n_words, &mi_dc, &mq_dc);
 
 	int n_out = 0;
 	for (int c = half; c + half < n_words && n_out < max_out; c += dec) {
@@ -185,7 +201,8 @@ int nodect_mix_decim_4m(const nodect_ws_t *ws, const uint32_t *words, int n_word
 		float mr[NODECT_FIR40_TAPS], mi[NODECT_FIR40_TAPS];
 		for (uint32_t k = 0U; k < taps; k++) {
 			const uint32_t w = words[start + (int)k];
-			const float xr = unpack_i10(w), xi = unpack_q10(w);
+			const float xr = unpack_i10(w) - mi_dc;
+			const float xi = unpack_q10(w) - mq_dc;
 			mr[k] = xr * cr - xi * ci;
 			mi[k] = xr * ci + xi * cr;
 			const float ncr = cr * dcr - ci * dci;

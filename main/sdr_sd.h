@@ -38,5 +38,6 @@ bool sdr_sd_stage_app(const char *filename, char *err, size_t err_cap);
 void sdr_sd_list_apps(void);
 void sdr_dump_pres_json(const sdr_run_result_t *res, const char *app_name, FILE *fp);
 void sdr_dump_dect_json(const sdr_run_result_t *res, const char *app_name, FILE *fp);
+void sdr_dump_btcl_json(const sdr_run_result_t *res, const char *app_name, FILE *fp);
 
 #endif /* SDR_SD_H_ */

@@ -122,6 +122,36 @@
         "sha256": "6a3417a5d2663300872c78d2e1bf0d9b9789ab44dfcf15278ac0e478c025bdc9",
         "elapsed_ms": 41982,
         "contents": "Live US DECT 6.0 NoDECT capture (22x 16 MS/s caps, sync=8, crc=2, rfp=2, Qt cn=9 pscn=31 mask=64, 2 decoded RFP beacons on Ch 3, zero raw RFPI); strict RFC-8259 JSON."
+      },
+      {
+        "seq": 38,
+        "app": "piranesi-sdr",
+        "file": "seq_00038_dect.json",
+        "bytes": 1538,
+        "ratio_vs_nvs_1024b": 1.5,
+        "sha256": "e2b600c911c2f916fcb0aa1457bfb0f1a8e2ac199d9286d734f2dca787a6a87a",
+        "elapsed_ms": 42661,
+        "contents": "US DECT 6.0 repeatability (22x 16 MS/s caps, lkc=1, sync=14, crc=10, rfp=10 on Ch 0 Qt cn=48 pscn=39 mask=336, zero raw RFPI); strict RFC-8259 JSON."
+      },
+      {
+        "seq": 39,
+        "app": "piranesi-sdr",
+        "file": "seq_00039_btcl.json",
+        "bytes": 3703,
+        "ratio_vs_nvs_1024b": 3.62,
+        "sha256": "7974906e113917fd653c51dd5102fd787edc9604b583c59f452fc9623ba20335",
+        "elapsed_ms": 75120,
+        "contents": "Live NoBTClassic v1.0.0 capture (118/118 80 MS/s 69-ch spans, 107x 40 MS/s, ac=73, 32 active channels, 3 salted piconet_hash16 IDs, AFH Ch 6 hole ch 23..53=0, zero raw LAP/payload); strict RFC-8259 JSON."
+      },
+      {
+        "seq": 40,
+        "app": "piranesi-sdr",
+        "file": "seq_00040_dect.json",
+        "bytes": 913,
+        "ratio_vs_nvs_1024b": 0.89,
+        "sha256": "e0034297f4be664c11dd7aa9a3447f032c570264e042b04568a77e9655ff748e",
+        "elapsed_ms": 42235,
+        "contents": "NoDECT v1.1.0 guard-gap LO + IQ DC removal A/B (17x 16 MS/s caps, Ch 2 -26.91 dB unblinded, 0->364 bursts, 0->2 syncs, Ch 0 Qt cn=48 pscn=39 mask=336 4/4 R-CRC-16, zero raw RFPI); strict RFC-8259 JSON."
       }
     ],
     "manifest_ndjson": {
@@ -156,5 +186,16 @@
     "elapsed_s": 41.7,
     "transport_pacing": "1,024 B / 80 ms, 500 ms settle, awaited wait_closed()",
     "note": "Direct paced flash staging to ota_1 succeeded cleanly (2/2 attempts) while sd_fetch_app hit SPI2 batch-flush blocking during HTTP read."
+  },
+  "v10_ota_stage": {
+    "target_slot": "ota_1",
+    "endpoint": "/watcher/ota/sdr.bin",
+    "version": "10.0.0",
+    "bin_bytes": 539408,
+    "bin_sha256": "adfefc778568834111ccb2f260e17ed58d09bfbcf1ccbdb624a79c6c83a69d56",
+    "paced_wire_bytes": "539718/539718",
+    "elapsed_s": 42.7,
+    "transport_pacing": "1,024 B / 80 ms, 500 ms settle, awaited wait_closed()",
+    "note": "Attempt 1 aborted at 152,886/539,718 B (BrokenPipeError) leaving inactive_version=10.0.0 with last_stage_ok=false; retry completed cleanly (539,718/539,718 B, last_stage_ok=true, exact sha256)."
   }
 }
