@@ -102,6 +102,26 @@
         "sha256": "537712a2487b29aec41185bbfdf8475908feb641e87d6b418adf656e78daf234",
         "elapsed_ms": 37608,
         "contents": "Full 48-tap float dirty_db and clean_db, 4 resolved reflector peaks, SNR/coherence/xcoh/dt_ns/dppb/FWHM metrics; strict RFC-8259 JSON."
+      },
+      {
+        "seq": 36,
+        "app": "piranesi-sdr",
+        "file": "seq_00036_pres.json",
+        "bytes": 3895,
+        "ratio_vs_nvs_1024b": 3.8,
+        "sha256": "265cdd207f86a566c806d0c775d861fd8a7f777a906b1031133c18aa16e13dd7",
+        "elapsed_ms": 63925,
+        "contents": "Empty-room NoPresence control (Ch 6, 23/23 tri-ch 80M, 925 40M caps, 170 frames, 12/12 zero-MAC CFO links, 52-subcarrier CSI, 171-bin Lomb-Scargle PSD); strict RFC-8259 JSON."
+      },
+      {
+        "seq": 37,
+        "app": "piranesi-sdr",
+        "file": "seq_00037_dect.json",
+        "bytes": 697,
+        "ratio_vs_nvs_1024b": 0.68,
+        "sha256": "6a3417a5d2663300872c78d2e1bf0d9b9789ab44dfcf15278ac0e478c025bdc9",
+        "elapsed_ms": 41982,
+        "contents": "Live US DECT 6.0 NoDECT capture (22x 16 MS/s caps, sync=8, crc=2, rfp=2, Qt cn=9 pscn=31 mask=64, 2 decoded RFP beacons on Ch 3, zero raw RFPI); strict RFC-8259 JSON."
       }
     ],
     "manifest_ndjson": {
@@ -125,5 +145,16 @@
         }
       ]
     }
+  },
+  "v9_ota_stage": {
+    "target_slot": "ota_1",
+    "endpoint": "/watcher/ota/sdr.bin",
+    "version": "9.0.0",
+    "bin_bytes": 528272,
+    "bin_sha256": "ac836983a96b2d918866f0f11a98b2eaa6f64945eafca637cef8b77e91551142",
+    "paced_wire_bytes": "528566/528566",
+    "elapsed_s": 41.7,
+    "transport_pacing": "1,024 B / 80 ms, 500 ms settle, awaited wait_closed()",
+    "note": "Direct paced flash staging to ota_1 succeeded cleanly (2/2 attempts) while sd_fetch_app hit SPI2 batch-flush blocking during HTTP read."
   }
 }

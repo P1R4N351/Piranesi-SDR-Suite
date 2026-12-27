@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate publication-grade 300-DPI showcase figures for Piranesi-SDR-Suite v8.0.0.
+"""Generate publication-grade 300-DPI showcase figures for Piranesi-SDR-Suite v9.0.0.
 
 Reads only sanitized JSON files in data/ so every number matches the published dataset.
 """
@@ -152,13 +152,13 @@ def plot_fig1_spectrum(spec: dict) -> None:
             bbox=dict(boxstyle="round,pad=0.14", facecolor=BG, edgecolor=AMBER, alpha=0.90))
 
     fig.suptitle(
-        "810 MHz Live RF Spectrum, Rooftop LTE Clusters & NoBLE 2.4 GHz Span (v8.0.0)",
+        "810 MHz Live RF Spectrum, Rooftop LTE Clusters & NoBLE 2.4 GHz Span (v9.0.0)",
         x=0.065, y=0.955, ha="left", fontsize=13.8, fontweight="bold", color=FG,
     )
     fig.text(
         0.065, 0.892,
         "Seeed SenseCAP Watcher (internal 2.4 GHz PCB antenna, zero external SDR) · 6th-floor indoor workshop · "
-        "48.1 dB dynamic range (-88.2 to -40.1 dBFS) · 4 live LTE carriers · 285/285 live 80 MS/s spans (100%)",
+        "48.1 dB dynamic range (-88.2 to -40.1 dBFS) · 4 live LTE carriers · 308/308 live 80 MS/s spans (100%)",
         fontsize=8.0, color=MUTED,
     )
 
@@ -674,7 +674,7 @@ def plot_fig5_noble(noble: dict) -> None:
 
 
 def plot_fig6_footprint_ablations(camp: dict) -> None:
-    objs = camp["object_sizes_watcher_v8"]["objects"]
+    objs = camp["object_sizes_watcher_v9"]["objects"]
 
     def sum_prefix(prefix: str) -> int:
         return sum(v["text"] + v["data"] for k, v in objs.items() if k.startswith(prefix))
@@ -690,14 +690,15 @@ def plot_fig6_footprint_ablations(camp: dict) -> None:
         ("NoBLE v1.0\n(34-ch 80M WOLA BLE)", sum_prefix("noble/"), "#56d364"),
         ("No802154 v1.0\n(6-ch O-QPSK DSSS)", sum_prefix("no802154/"), "#79c0ff"),
         ("NoShockBurst\n(GFSK + Unif + ANT+)", sum_prefix("shockburst/"), ORANGE),
+        ("NoDECT v1.0\n(5-ch US6 / 10-ch EU)", sum_prefix("nodect/"), "#d2a8ff"),
         ("NoSBand\n(CCSDS Viterbi)", sum_prefix("ccsds/"), CORAL),
     ]
     groups.sort(key=lambda g: g[1])
 
-    fig, axes = plt.subplots(1, 3, figsize=(15.8, 5.8), gridspec_kw={"width_ratios": [1.55, 1.25, 0.92]})
+    fig, axes = plt.subplots(1, 3, figsize=(15.8, 6.0), gridspec_kw={"width_ratios": [1.55, 1.25, 0.92]})
     fig.subplots_adjust(left=0.155, right=0.98, top=0.77, bottom=0.175, wspace=0.30)
 
-    # Panel A: 10 PHY stacks + runner + SD vault code size
+    # Panel A: 11 PHY stacks + runner + SD vault code size
     ax = axes[0]
     names = [g[0] for g in groups]
     kbs = [g[1] / 1024.0 for g in groups]
@@ -705,10 +706,10 @@ def plot_fig6_footprint_ablations(camp: dict) -> None:
     y = np.arange(len(names))
     bars = ax.barh(y, kbs, height=0.68, color=cols, edgecolor=BG, linewidth=0.9)
     ax.set_yticks(y)
-    ax.set_yticklabels(names, fontsize=6.6)
+    ax.set_yticklabels(names, fontsize=6.4)
     ax.set_xlabel(".text + .rodata (KiB)")
-    dsp_total = camp["object_sizes_watcher_v8"]["ten_phy_stacks_total_text_rodata_bytes"]
-    ax.set_title(f"A. Ten Receive-Only PHY Stacks\n({dsp_total/1024:.1f} KiB DSP · 131 B .bss)", fontsize=9.8, fontweight="bold", pad=10)
+    dsp_total = camp["object_sizes_watcher_v9"]["eleven_phy_stacks_total_text_rodata_bytes"]
+    ax.set_title(f"A. Eleven Receive-Only PHY Stacks\n({dsp_total/1024:.1f} KiB DSP · 131 B .bss)", fontsize=9.8, fontweight="bold", pad=10)
     ax.set_xlim(0, max(kbs) * 1.38)
     ax.grid(True, axis="x", alpha=0.6)
     for bar, val in zip(bars, kbs):
@@ -786,14 +787,14 @@ def plot_fig6_footprint_ablations(camp: dict) -> None:
                 ha="center", va="bottom", fontsize=6.5, fontweight="bold", color=FG)
 
     fig.suptitle(
-        "Piranesi-SDR-Suite v8.0.0: Ten PHY Stacks + SD Vault in 505.7 KiB & Empirical Ablations",
-        x=0.05, y=0.955, ha="left", fontsize=13.5, fontweight="bold", color=FG,
+        "Piranesi-SDR-Suite v9.0.0: Eleven PHY Stacks + SD Vault in 515.9 KiB & Empirical Ablations",
+        x=0.05, y=0.955, ha="left", fontsize=13.4, fontweight="bold", color=FG,
     )
     fig.text(
         0.05, 0.885,
-        "36/36 Watcher dual-OTA auto-returns (0 CB trips v6/v7) · 285/285 live 80 MS/s spans (164 Watcher + 121 StickS3 = 100%) · "
-        "NoPresence v1.0: 10.5 KiB, 0 B .bss",
-        fontsize=8.3, color=MUTED,
+        "38/38 Watcher dual-OTA auto-returns (0 CB trips v6-v9) · 308/308 live 80 MS/s spans (187 Watcher + 121 StickS3 = 100%) · "
+        "NoDECT v1.0: live US6 R-CRC-16 (seq=37)",
+        fontsize=8.2, color=MUTED,
     )
 
     out = FIGS / "fig6_nine_frontiers_footprint.png"
@@ -976,88 +977,225 @@ def plot_fig8_nopresence(np_doc: dict) -> None:
     hm2 = np.array(e2["h_mag_52"], dtype=float)
     ax1.plot(sc_k, hm2, color=TEAL, linewidth=1.25, linestyle="--", label="Epoch 2 mean |H(k)| (53 frames)")
     ax1.axvline(0, color=MUTED, linestyle=":", linewidth=0.9)
-    ax1.text(
-        0.025, 0.965,
-        "Simultaneous 80 MS/s tri-channel (46/46 = 100%)\n"
+    w36 = np_doc.get("watcher_empty_control")
+    tri_box = (
+        "Simultaneous 80 MS/s tri-channel (69/69 = 100%)\n"
         f"E1 (22/22): Ch1={e1['tri_hits'][0]} Ch6={e1['tri_hits'][1]} Ch11={e1['tri_hits'][2]}\n"
         f"  dBFS=[{e1['tri_db'][0]:.1f}, {e1['tri_db'][1]:.1f}, {e1['tri_db'][2]:.1f}]\n"
         f"E2 (24/24): Ch1={e2['tri_hits'][0]} Ch6={e2['tri_hits'][1]} Ch11={e2['tri_hits'][2]}\n"
-        f"  dBFS=[{e2['tri_db'][0]:.1f}, {e2['tri_db'][1]:.1f}, {e2['tri_db'][2]:.1f}]",
-        transform=ax1.transAxes, ha="left", va="top", fontsize=5.95, color=FG,
-        bbox=dict(boxstyle="round,pad=0.24", facecolor=BG, edgecolor=TEAL, alpha=0.93),
+        f"  dBFS=[{e2['tri_db'][0]:.1f}, {e2['tri_db'][1]:.1f}, {e2['tri_db'][2]:.1f}]"
+    )
+    if w36:
+        tri_box += (
+            f"\nW36 (23/23): Ch1={w36['tri_hits'][0]} Ch6={w36['tri_hits'][1]} Ch11={w36['tri_hits'][2]}\n"
+            f"  dBFS=[{w36['tri_db'][0]:.1f}, {w36['tri_db'][1]:.1f}, {w36['tri_db'][2]:.1f}]"
+        )
+    ax1.text(
+        0.025, 0.965,
+        tri_box,
+        transform=ax1.transAxes, ha="left", va="top", fontsize=5.65, color=FG,
+        bbox=dict(boxstyle="round,pad=0.22", facecolor=BG, edgecolor=TEAL, alpha=0.93),
     )
     ax1.set_xlim(-27.5, 27.5)
-    ax1.set_ylim(0.0, max(float(np.max(hm1 + hs1)), float(np.max(hm2))) * 1.48)
+    ax1.set_ylim(0.0, max(float(np.max(hm1 + hs1)), float(np.max(hm2))) * 1.56)
     ax1.set_xlabel("IEEE 802.11 L-LTF Subcarrier Index k (-26..-1, +1..+26)")
     ax1.set_ylabel("Unit-Normalized |H(k)|")
     ax1.set_title("A. 52-Subcarrier CSI Profile & Tri-Ch 80 MS/s\n(Zero Wi-Fi Association · Zero MAC/Payload)", fontsize=9.5, fontweight="bold", pad=10)
     ax1.grid(True, alpha=0.55)
-    ax1.legend(loc="lower center", frameon=True, facecolor=BG, edgecolor="#30363d", fontsize=6.0)
+    ax1.legend(loc="lower center", frameon=True, facecolor=BG, edgecolor="#30363d", fontsize=5.9)
 
-    # Panel B: Live PCA-1 slow-time trajectory + zero-MAC emitter repeatability
-    ax2.plot(t1, y1, color=CYAN, linewidth=1.2, marker="o", markersize=2.6, alpha=0.9,
-             label=f"E1: dom={e1['dom_frames']} fr · {e1['links'][e1['dom_link']]['cfo_ppm']:+.2f} ppm (eig={e1['eigen_ratio']:.2f})")
-    ax2.plot(t2, y2, color=ORANGE, linewidth=1.15, marker="s", markersize=2.4, alpha=0.82,
-             label=f"E2: dom={e2['dom_frames']} fr · {e2['links'][e2['dom_link']]['cfo_ppm']:+.2f} ppm (eig={e2['eigen_ratio']:.2f})")
+    # Panel B: Live PCA-1 slow-time trajectory + Watcher empty control + zero-MAC repeatability
+    ax2.plot(t1, y1, color=CYAN, linewidth=1.2, marker="o", markersize=2.5, alpha=0.9,
+             label=f"E1: dom={e1['dom_frames']} fr · {e1['links'][e1['dom_link']]['cfo_ppm']:+.2f} ppm")
+    ax2.plot(t2, y2, color=ORANGE, linewidth=1.15, marker="s", markersize=2.3, alpha=0.82,
+             label=f"E2: dom={e2['dom_frames']} fr · {e2['links'][e2['dom_link']]['cfo_ppm']:+.2f} ppm")
+    y_abs = max(float(np.max(np.abs(y1))), float(np.max(np.abs(y2))), 0.15)
+    if w36:
+        tw = np.array(w36["ts_s"], dtype=float)
+        yw = np.array(w36["y_pca1"], dtype=float)
+        ax2.plot(tw, yw, color=PINK, linewidth=1.05, marker="^", markersize=2.2, alpha=0.85,
+                 label=f"W36 EMPTY: {w36['dom_frames']} fr · rms={w36['csi_rms_diff']:.2f}")
+        y_abs = max(y_abs, float(np.max(np.abs(yw))))
     ax2.axhline(0.0, color=MUTED, linestyle=":", linewidth=0.9)
     ax2.text(
         0.975, 0.965,
-        "Cross-epoch zero-MAC RF repeatability:\n"
-        f"• Dominant AP: {e1['links'][e1['dom_link']]['cfo_ppm']:.2f} vs {e2['links'][e2['dom_link']]['cfo_ppm']:.2f} ppm (0.17 ppm Δ)\n"
-        f"• E1: rms={e1['csi_rms_diff']:.3f} cv={e1['amp_cv']:.3f} -> {e1['state']}\n"
-        f"• E2: rms={e2['csi_rms_diff']:.3f} cv={e2['amp_cv']:.3f} -> {e2['state']}\n"
-        "• 8.7x speedup: phasor L-LTF (71 -> 616 caps)",
-        transform=ax2.transAxes, ha="right", va="top", fontsize=5.85, color=FG,
-        bbox=dict(boxstyle="round,pad=0.24", facecolor=BG, edgecolor=CYAN, alpha=0.93),
+        "Cross-epoch & empty-room control:\n"
+        f"• E1/E2 AP: {e1['links'][e1['dom_link']]['cfo_ppm']:.2f} vs {e2['links'][e2['dom_link']]['cfo_ppm']:.2f} ppm (0.17 Δ)\n"
+        f"• E1/E2 rms={e1['csi_rms_diff']:.3f}/{e2['csi_rms_diff']:.3f} -> {e1['state']}\n"
+        + (f"• W36 EMPTY: 12/12 APs, rms={w36['csi_rms_diff']:.3f}\n"
+           "  CFO-only clustering falsely triggers motion" if w36 else
+           "• 8.7x speedup: phasor L-LTF (71 -> 616 caps)"),
+        transform=ax2.transAxes, ha="right", va="top", fontsize=5.75, color=FG,
+        bbox=dict(boxstyle="round,pad=0.22", facecolor=BG, edgecolor=CYAN, alpha=0.93),
     )
     ax2.set_xlim(-1.0, max(float(t1[-1]), float(t2[-1])) + 1.5)
-    y_abs = max(float(np.max(np.abs(y1))), float(np.max(np.abs(y2))), 0.15)
-    ax2.set_ylim(-y_abs * 1.25, y_abs * 1.65)
+    ax2.set_ylim(-y_abs * 1.38, y_abs * 1.72)
     ax2.set_xlabel("Elapsed Dwell Time (s)  -  Uneven Passive Frame Arrivals")
     ax2.set_ylabel("PCA-1 Slow-Time Projection (norm.)")
-    ax2.set_title("B. Live PCA-1 CSI Trajectory & RF Clusters\n(M5StickS3 · 2 × 60 s Epochs · Bruce Restored)", fontsize=9.5, fontweight="bold", pad=10)
+    ax2.set_title("B. Live PCA-1 CSI Trajectory & RF Clusters\n(M5StickS3 + Watcher seq=36 Empty Control)", fontsize=9.5, fontweight="bold", pad=10)
     ax2.grid(True, alpha=0.55)
-    ax2.legend(loc="lower left", frameon=True, facecolor=BG, edgecolor="#30363d", fontsize=5.95)
+    ax2.legend(loc="lower left", frameon=True, facecolor=BG, edgecolor="#30363d", fontsize=5.75)
 
     # Panel C: Lomb-Scargle micro-Doppler PSD (0.10..3.50 Hz) + bands + FAP=0.01 threshold
     ax3.axvspan(0.15, 0.55, color=GREEN, alpha=0.14, label="Respiration (9-33 BPM)")
     ax3.axvspan(0.80, 2.20, color=PINK, alpha=0.12, label="Cardiac (48-132 BPM)")
-    ax3.plot(freqs, psd1, color=CYAN, linewidth=1.45, label="Epoch 1 Lomb-Scargle PSD")
-    ax3.plot(freqs, psd2, color=ORANGE, linewidth=1.25, linestyle="--", alpha=0.88, label="Epoch 2 Lomb-Scargle PSD")
+    ax3.plot(freqs, psd1, color=CYAN, linewidth=1.35, label="E1 Lomb-Scargle PSD")
+    ax3.plot(freqs, psd2, color=ORANGE, linewidth=1.15, linestyle="--", alpha=0.88, label="E2 Lomb-Scargle PSD")
+    ymax_p = max(float(np.max(psd1)), float(np.max(psd2)))
+    if w36:
+        pw = np.array(w36["psd_ls"], dtype=float)
+        ax3.plot(freqs, pw, color=PINK, linewidth=1.25, alpha=0.9, label="W36 EMPTY seq=36 PSD")
+        ymax_p = max(ymax_p, float(np.max(pw)))
     fap_line_1 = float(np.log(min(e1["dom_frames"], 171) / 0.01))
     ax3.axhline(fap_line_1, color=CORAL, linestyle=":", linewidth=1.2, label=f"FAP=0.01 ({fap_line_1:.1f})")
+    ymax_p = max(ymax_p, fap_line_1) * 1.44
     ax3.text(
         0.975, 0.965,
         "Host benchmark (-Werror, synth 6 mm):\n"
         "• Breath 16.80 BPM · 30.7 dB · FAP 7.4e-42\n"
-        "• Dual-AP zero-MAC: 19.20 BPM (exp 19.2)\n"
-        "Live ambient (no empty-room control yet):\n"
-        f"• E1/E2 resp FAP={e1['resp_fap']:.2f} (honest: no\n"
-        "  periodic breath line at ~1 Hz rate)",
-        transform=ax3.transAxes, ha="right", va="top", fontsize=5.85, color=FG,
-        bbox=dict(boxstyle="round,pad=0.24", facecolor=BG, edgecolor=AMBER, alpha=0.93),
+        + (f"Watcher seq=36 EMPTY control (Ch 6):\n"
+           f"• 12/12 APs · rms={w36['csi_rms_diff']:.3f} · ACTIVE_MOTION\n"
+           f"• resp={w36['resp_bpm']:.1f} BPM · FAP={w36['resp_fap']:.4f} spur\n"
+           "  (0.08 ppm link pair confounds CFO-only)" if w36 else
+           f"• E1/E2 resp FAP={e1['resp_fap']:.2f}"),
+        transform=ax3.transAxes, ha="right", va="top", fontsize=5.75, color=FG,
+        bbox=dict(boxstyle="round,pad=0.22", facecolor=BG, edgecolor=AMBER, alpha=0.93),
     )
     ax3.set_xlim(0.10, 3.50)
-    ymax_p = max(float(np.max(psd1)), float(np.max(psd2)), fap_line_1) * 1.32
     ax3.set_ylim(0.0, ymax_p)
     ax3.set_xlabel("Frequency (Hz)  -  0.02 Hz step, 171 bins")
     ax3.set_ylabel("Normalized Scargle Power P(f)")
     ax3.set_title("C. Lomb-Scargle Micro-Doppler Spectrum\n(Exact Scargle 1982 · Uneven Sampling)", fontsize=9.5, fontweight="bold", pad=10)
     ax3.grid(True, alpha=0.55)
-    ax3.legend(loc="center right", bbox_to_anchor=(0.985, 0.44), frameon=True, facecolor=BG, edgecolor="#30363d", fontsize=5.75)
-
+    ax3.legend(loc="upper right", bbox_to_anchor=(0.985, 0.65), frameon=True, facecolor=BG, edgecolor="#30363d", fontsize=5.55)
     fig.suptitle(
-        "NoPresence v1.0: Bare ESP32-S3 Raw-IQ 40/80 MS/s Zero-MAC Passive Wi-Fi Sensing (v8.0.0)",
-        x=0.05, y=0.955, ha="left", fontsize=13.5, fontweight="bold", color=FG,
+        "NoPresence v1.0: Bare ESP32-S3 Raw-IQ Zero-MAC Wi-Fi Sensing & Empty-Room Control (v9.0.0)",
+        x=0.05, y=0.955, ha="left", fontsize=13.2, fontweight="bold", color=FG,
     )
     fig.text(
         0.05, 0.885,
-        "10,738 B .text+.rodata, 0 B .bss, P10 <=60L/fn · Exact 10-bit esp_sdr_rx IQ · "
-        "46/46 simultaneous Ch 1/6/11 80 MS/s spans · Zero MAC/BSSID/SSID/payload",
-        fontsize=8.35, color=MUTED,
+        "10,738 B .text+.rodata, 0 B .bss · 69/69 tri-ch 80 MS/s spans (46 StickS3 + 23 Watcher seq=36) · "
+        "CONTROL FINDING: dense 12-AP empty workshop gave rms=0.652, resp FAP=0.0193",
+        fontsize=8.1, color=MUTED,
     )
 
     out = FIGS / "fig8_nopresence_wifi_microdoppler.png"
+    fig.savefig(out)
+    plt.close(fig)
+    print("Wrote", out)
+
+
+def plot_fig9_nodect(nd: dict) -> None:
+    caps = nd["live_captures"]
+    w_us = next(c for c in caps if c["board"] == "sensecap_watcher" and c["band"] == "US6")
+    s_us = next(c for c in caps if c["board"] == "m5sticks3" and c["band"] == "US6")
+    eu = next(c for c in caps if c["band"] == "EU")
+    us_f = np.array(w_us["ch_mhz"], dtype=float)
+    eu_f = np.array(eu["ch_mhz"], dtype=float)
+
+    fig, (ax1, ax2, ax3) = plt.subplots(
+        1, 3, figsize=(16.8, 5.85), gridspec_kw={"width_ratios": [1.24, 1.18, 1.28]}
+    )
+    fig.subplots_adjust(left=0.052, right=0.98, top=0.77, bottom=0.175, wspace=0.27)
+
+    # Panel A: Watcher seq=37 vs M5StickS3 across 5 simultaneous US DECT 6.0 channels @ 16 MS/s
+    x1 = np.arange(len(us_f))
+    bw = 0.21
+    ax1.bar(x1 - 1.5 * bw, np.array(w_us["ch_db"]) + 65.0, width=bw, bottom=-65.0, color=CYAN, alpha=0.90, label="Watcher seq=37 mean")
+    ax1.bar(x1 - 0.5 * bw, np.array(w_us["ch_pk_db"]) + 65.0, width=bw, bottom=-65.0, color=ORANGE, alpha=0.92, label="Watcher seq=37 peak")
+    ax1.bar(x1 + 0.5 * bw, np.array(s_us["ch_db"]) + 65.0, width=bw, bottom=-65.0, color=TEAL, alpha=0.68, label="M5StickS3 mean")
+    ax1.bar(x1 + 1.5 * bw, np.array(s_us["ch_pk_db"]) + 65.0, width=bw, bottom=-65.0, color="#d2a8ff", alpha=0.75, label="M5StickS3 peak")
+
+    # Highlight live R-CRC-16 decoded Ch 3 and LO DC leak Ch 2
+    ax1.axvspan(2.54, 3.46, color=GREEN, alpha=0.14, linewidth=0)
+    for i in range(len(us_f)):
+        y_top = max(w_us["ch_db"][i], w_us["ch_pk_db"][i], s_us["ch_db"][i], s_us["ch_pk_db"][i])
+        if i == 2:
+            ax1.text(i, y_top + 0.9, "LO DC\n(-8 kHz)", ha="center", va="bottom", fontsize=5.9, fontweight="bold", color=CORAL)
+        elif i == 3:
+            ax1.text(i, y_top + 0.9, "CRC 2/2\nQt RFP\n509 blks", ha="center", va="bottom", fontsize=5.8, fontweight="bold", color=GREEN,
+                     bbox=dict(boxstyle="round,pad=0.14", facecolor=BG, edgecolor=GREEN, alpha=0.90))
+        elif i == 1:
+            ax1.text(i, y_top + 0.9, "6 sync\n-31.3 dB", ha="center", va="bottom", fontsize=5.8, fontweight="bold", color=ORANGE)
+        elif i == 4:
+            ax1.text(i, y_top + 0.9, "2,622 / 1,997\nburst blks", ha="center", va="bottom", fontsize=5.7, fontweight="bold", color=AMBER)
+        else:
+            ax1.text(i, y_top + 0.9, f"{w_us['ch_bursts'][i]}", ha="center", va="bottom", fontsize=5.7, color=MUTED)
+
+    ax1.set_xticks(x1)
+    ax1.set_xticklabels([f"Ch {i}\n{f:.1f}" for i, f in enumerate(us_f)], fontsize=6.4)
+    ax1.set_ylim(-65.0, -14.5)
+    ax1.set_xlabel("US DECT 6.0 Channel / Frequency (MHz)")
+    ax1.set_ylabel("Channel Power (dBFS, relative)")
+    ax1.set_title("A. US DECT 6.0 (1920-1930 MHz, 5 Ch @ 16 MS/s)\nWatcher seq=37 Live CRC=2 vs M5StickS3", fontsize=9.4, fontweight="bold", pad=10)
+    ax1.grid(True, axis="y", alpha=0.55)
+    ax1.legend(loc="upper center", frameon=True, facecolor=BG, edgecolor="#30363d", fontsize=5.8, ncol=2)
+
+    # Panel B: EU DECT control (10 simultaneous channels @ 40 MS/s)
+    x2 = np.arange(len(eu_f))
+    w2 = 0.36
+    ax2.bar(x2 - w2 / 2, np.array(eu["ch_db"]) + 65.0, width=w2, bottom=-65.0, color=TEAL, alpha=0.88, label="Mean power (dBFS)")
+    ax2.bar(x2 + w2 / 2, np.array(eu["ch_pk_db"]) + 65.0, width=w2, bottom=-65.0, color="#d2a8ff", alpha=0.88, label="Peak 32-smp block (dBFS)")
+    ax2.annotate("1890.0 MHz\nLO DC leak", xy=(4.0, -31.8), xytext=(6.8, -30.5),
+                 fontsize=6.2, color=CORAL, fontweight="bold", ha="center",
+                 arrowprops=dict(arrowstyle="->", color=CORAL, lw=1.0),
+                 bbox=dict(boxstyle="round,pad=0.18", facecolor=BG, edgecolor=CORAL, alpha=0.9))
+    ax2.set_xticks(x2)
+    ax2.set_xticklabels([f"{i}\n{f:.0f}" for i, f in enumerate(eu_f)], fontsize=5.9)
+    ax2.set_ylim(-65.0, -18.5)
+    ax2.set_xlabel("EU DECT Channel / Frequency (MHz)")
+    ax2.set_ylabel("Channel Power (dBFS, relative)")
+    ax2.set_title("B. EU DECT Control (1880-1900 MHz)\n10 Simultaneous Ch @ 40 MS/s · 11 Caps", fontsize=9.4, fontweight="bold", pad=10)
+    ax2.grid(True, axis="y", alpha=0.55)
+    ax2.legend(loc="upper left", frameon=True, facecolor=BG, edgecolor="#30363d", fontsize=6.1)
+
+    # Panel C: Live decode details + host verification & empirical lessons table
+    ax3.axis("off")
+    ax3.set_title("C. Live Decode, Verification & Footprint\n(ETSI EN 300 175-2/3 · Zero Raw RFPI)", fontsize=9.4, fontweight="bold", pad=10)
+    f0, f1 = w_us["frames"][0], w_us["frames"][1]
+    qt = w_us["qt"]
+    rows = [
+        ("Watcher seq=37 (US6)", f"sync={w_us['sync']} crc={w_us['crc']} rfp={w_us['rfp']} pp={w_us['pp']} (22 caps)"),
+        ("Decoded Ch 3 (1923.3)", f"Qt dummy: sn={qt['sn']} cn={qt['cn']} pscn={qt['pscn']} m={qt['mask']}"),
+        ("Beacon 1 (R-CRC OK)", f"rho={f0['rho']:.3f} snr={f0['snr']:.2f}dB dev={f0['dev']:.1f}kHz"),
+        ("Beacon 2 (R-CRC OK)", f"rho={f1['rho']:.3f} snr={f1['snr']:.2f}dB dev={f1['dev']:.1f}kHz"),
+        ("Beacon CFO (Hz)", f"{f0['cfo']:+d} / {f1['cfo']:+d} Hz"),
+        ("US6 Ch 4 burst energy", f"2,622 blks (-40.1 dB) W / 1,997 S3"),
+        ("EU control (1880-1900)", "floor -55.6 dBFS · sync=0 · crc=0"),
+        ("DSP footprint (ESP32-S3)", "4,710 B .text+.rodata · 0 B .bss"),
+        ("Host suite (-Werror)", "5/5 PASS · 64/64 flips · 6/6 faults"),
+        ("NoDECT v1.1 design fix", "Offset LO +0.864 MHz + DC notch"),
+    ]
+    for r_idx, (k, v) in enumerate(rows):
+        yr = 0.90 - r_idx * 0.088
+        if r_idx % 2 == 0:
+            ax3.add_patch(mpatches.Rectangle((0.0, yr - 0.032), 1.0, 0.078, transform=ax3.transAxes,
+                                             facecolor="#11161d", edgecolor="none"))
+        if r_idx <= 4:
+            c_val = GREEN
+        elif r_idx == 5:
+            c_val = AMBER
+        elif r_idx == 6:
+            c_val = MUTED
+        elif r_idx == 9:
+            c_val = TEAL
+        else:
+            c_val = CYAN
+        ax3.text(0.02, yr, k, transform=ax3.transAxes, fontsize=6.15, color=MUTED, va="center", fontweight="bold")
+        ax3.text(0.42, yr, v, transform=ax3.transAxes, fontsize=5.95, color=c_val, va="center", fontweight="bold")
+
+    fig.suptitle(
+        "NoDECT v1.0: Live US DECT 6.0 R-CRC-16 Decode & 10-Ch EU Control on Bare ESP32-S3 (v9.0.0)",
+        x=0.052, y=0.955, ha="left", fontsize=13.2, fontweight="bold", color=FG,
+    )
+    fig.text(
+        0.052, 0.885,
+        "First bare ESP32-S3 ETSI EN 300 175-3 beacon decode (Watcher seq=37, Ch 3 Qt RFP, 2/2 CRC, 323-329 kHz FM dev) · "
+        "4,710 B, 0 B .bss, P10 <=60L/fn · Zero raw RFPI emitted",
+        fontsize=8.1, color=MUTED,
+    )
+
+    out = FIGS / "fig9_nodect_dect6_wideband.png"
     fig.savefig(out)
     plt.close(fig)
     print("Wrote", out)
@@ -1073,6 +1211,7 @@ def main() -> None:
     ap = json.loads((DATA / "watcher_noaperture_80m.json").read_text())
     sdvault = json.loads((DATA / "watcher_sdcard_vault.json").read_text())
     np_doc = json.loads((DATA / "nopresence_wifi_live.json").read_text())
+    nd_doc = json.loads((DATA / "nodect_live.json").read_text())
     camp = json.loads((DATA / "watcher_campaign_log.json").read_text())
     plot_fig1_spectrum(spec)
     plot_fig2_multipath_mimo(noradar)
@@ -1082,6 +1221,7 @@ def main() -> None:
     plot_fig6_footprint_ablations(camp)
     plot_fig7_noaperture_sdcard(ap, sdvault)
     plot_fig8_nopresence(np_doc)
+    plot_fig9_nodect(nd_doc)
 
 
 if __name__ == "__main__":

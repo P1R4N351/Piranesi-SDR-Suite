@@ -1,0 +1,339 @@
+{
+  "schema": "piranesi.nodect/v1",
+  "version": "1.0.0",
+  "suite_version": "9.0.0",
+  "standard": "ETSI EN 300 175-2/3 (DECT 6.0 UPCS 1920-1930 MHz & EU DECT 1880-1900 MHz)",
+  "dsp_footprint_watcher": {
+    "text_rodata_bytes": 4710,
+    "bss_bytes": 0,
+    "heap_malloc_in_dsp": 0,
+    "p10_max_fn_lines": 60,
+    "p10_violations": 0,
+    "rx_only": true,
+    "privacy_rfpi_hash": "salted FNV-1a 16-bit cluster ID (raw 40-bit RFPI never emitted)"
+  },
+  "host_verification": {
+    "compiler_flags": "-std=c11 -O2 -Wall -Wextra -Werror -Wconversion -Wno-sign-conversion",
+    "tests_passed": "5/5",
+    "test_1_rcrc16_single_bit_flips_rejected": "64/64",
+    "test_2_rfp_pp_awgn_cfo": {
+      "crc_ok": "2/2",
+      "rfp_cfo_hz_got": 136294,
+      "rfp_cfo_hz_exp": 140000,
+      "pp_cfo_hz_got": -134919,
+      "pp_cfo_hz_exp": -135000
+    },
+    "test_3_five_ch_us_16msps": {
+      "crcs": [
+        1,
+        0,
+        1,
+        0,
+        1
+      ],
+      "active_channels": [
+        0,
+        2,
+        4
+      ],
+      "adjacent_false_positives": 0
+    },
+    "test_4_ten_ch_eu_40msps": {
+      "active_decoded": "3/3",
+      "empty_false_positives": 0
+    },
+    "test_5_fault_injections_rejected": "6/6"
+  },
+  "live_captures": [
+    {
+      "board": "sensecap_watcher",
+      "seq": 37,
+      "elapsed_ms": 41982,
+      "sd_file": "seq_00037_dect.json",
+      "sd_bytes": 697,
+      "sd_sha256": "6a3417a5d2663300872c78d2e1bf0d9b9789ab44dfcf15278ac0e478c025bdc9",
+      "label": "US DECT 6.0 (6th-floor workshop, 5 ch @ 16 MS/s, LO 1925.000 MHz)",
+      "ch_mhz": [
+        1928.448,
+        1926.72,
+        1924.992,
+        1923.264,
+        1921.536
+      ],
+      "band": "US6",
+      "g": 52,
+      "c16": 22,
+      "c40": 0,
+      "lkc": 0,
+      "sync": 8,
+      "crc": 2,
+      "rfp": 2,
+      "pp": 0,
+      "jit_us": 0.0,
+      "ch_db": [
+        -57.16,
+        -53.02,
+        -28.47,
+        -55.33,
+        -50.96
+      ],
+      "ch_pk_db": [
+        -50.83,
+        -31.34,
+        -26.11,
+        -43.58,
+        -40.13
+      ],
+      "ch_bursts": [
+        163,
+        101,
+        0,
+        509,
+        2622
+      ],
+      "ch_sync": [
+        0,
+        6,
+        0,
+        2,
+        0
+      ],
+      "ch_crc": [
+        0,
+        0,
+        0,
+        2,
+        0
+      ],
+      "ta": [
+        0,
+        0,
+        0,
+        2,
+        0,
+        0,
+        0,
+        0
+      ],
+      "qt": {
+        "valid": true,
+        "sn": 0,
+        "cn": 9,
+        "pscn": 31,
+        "mask": 64
+      },
+      "clusters": [],
+      "frames": [
+        {
+          "ch": 3,
+          "rfp": true,
+          "dum": true,
+          "ta": "Qt",
+          "id": "0x0000",
+          "rho": 0.843,
+          "snr": 12.83,
+          "cfo": -11619,
+          "dev": 328.6
+        },
+        {
+          "ch": 3,
+          "rfp": true,
+          "dum": true,
+          "ta": "Qt",
+          "id": "0x0000",
+          "rho": 0.855,
+          "snr": 13.52,
+          "cfo": -9419,
+          "dev": 323.1
+        }
+      ]
+    },
+    {
+      "board": "m5sticks3",
+      "label": "US DECT 6.0 (1920-1930 MHz, 5 ch @ 16 MS/s, LO 1925.000 MHz)",
+      "ch_mhz": [
+        1928.448,
+        1926.72,
+        1924.992,
+        1923.264,
+        1921.536
+      ],
+      "band": "US6",
+      "g": 52,
+      "c16": 21,
+      "c40": 0,
+      "lkc": 0,
+      "sync": 0,
+      "crc": 0,
+      "rfp": 0,
+      "pp": 0,
+      "jit_us": 0.0,
+      "ch_db": [
+        -56.38,
+        -55.82,
+        -33.76,
+        -54.22,
+        -51.07
+      ],
+      "ch_pk_db": [
+        -52.83,
+        -52.01,
+        -31.87,
+        -48.0,
+        -42.45
+      ],
+      "ch_bursts": [
+        10,
+        7,
+        0,
+        362,
+        1997
+      ],
+      "ch_sync": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "ch_crc": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "ta": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "qt": {
+        "valid": false,
+        "sn": 0,
+        "cn": 0,
+        "pscn": 0,
+        "mask": 0
+      },
+      "clusters": [],
+      "frames": []
+    },
+    {
+      "board": "m5sticks3",
+      "label": "EU DECT control (1880-1900 MHz, 10 ch @ 40 MS/s, LO 1890.000 MHz)",
+      "ch_mhz": [
+        1897.344,
+        1895.616,
+        1893.888,
+        1892.16,
+        1890.432,
+        1888.704,
+        1886.976,
+        1885.248,
+        1883.52,
+        1881.792
+      ],
+      "band": "EU",
+      "g": 52,
+      "c16": 0,
+      "c40": 11,
+      "lkc": 0,
+      "sync": 0,
+      "crc": 0,
+      "rfp": 0,
+      "pp": 0,
+      "jit_us": 0.0,
+      "ch_db": [
+        -55.91,
+        -55.68,
+        -55.52,
+        -53.57,
+        -33.35,
+        -40.83,
+        -55.28,
+        -55.75,
+        -55.85,
+        -55.76
+      ],
+      "ch_pk_db": [
+        -53.09,
+        -52.7,
+        -52.89,
+        -51.41,
+        -31.89,
+        -39.46,
+        -52.2,
+        -52.71,
+        -52.1,
+        -52.93
+      ],
+      "ch_bursts": [
+        1,
+        0,
+        4,
+        0,
+        0,
+        0,
+        9,
+        0,
+        0,
+        2
+      ],
+      "ch_sync": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "ch_crc": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "ta": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "qt": {
+        "valid": false,
+        "sn": 0,
+        "cn": 0,
+        "pscn": 0,
+        "mask": 0
+      },
+      "clusters": [],
+      "frames": []
+    }
+  ],
+  "empirical_findings": {
+    "watcher_live_rcrc16_decode": "Live on-air US DECT 6.0 ETSI EN 300 175-3 R-CRC-16 RFP beacon decode on bare ESP32-S3 (SenseCAP Watcher seq=37, 6th-floor indoor workshop, band=0 mapped to US6, 41.982 s, 22 captures @ 16 MS/s, g=52): sync=8 (Ch 1: 6, Ch 3: 2), crc=2, rfp=2, pp=0. Both CRC-passing dummy-bearer Qt Static System Info beacons decoded on Ch 3 (1923.264 MHz): sn=0, cn=9, pscn=31, mask=64; rho=0.843/0.855, snr=12.83/13.52 dB, cfo=-11,619/-9,419 Hz, FM deviation=328.6/323.1 kHz (matches nominal ETSI EN 300 175-2 DECT GFSK deviation). Because both frames carried Qt (not Nt), id=0x0000 and clusters=[] with zero raw RFPIs emitted.",
+    "us_ch4_burst_activity": "Strongest wideband burst energy appeared on Ch 4 (1921.536 MHz): 2,622 burst blocks (peak -40.13 dBFS) on Watcher seq=37 and 1,997 burst blocks (peak -42.45 dBFS) on M5StickS3, plus peak -31.34 dBFS (101 blocks, 6 S-field syncs) on Watcher Ch 1 (1926.720 MHz) and 509/362 blocks on Ch 3 (1923.264 MHz).",
+    "m5sticks3_baseline": "M5StickS3 (US6 21 caps @ 16 MS/s, EU 11 caps @ 40 MS/s) recorded 0 sync / 0 R-CRC locks indoors while observing the same Ch 4 burst elevation (1,997 blocks, peak -42.45 dBFS) and confirming the clean EU control baseline.",
+    "lo_dc_placement_lesson": "Tuning US6 LO to 1925.000 MHz parked the internal LO DC leak (-28.47 dBFS Watcher / -33.76 dBFS M5StickS3) directly inside Ch 2 (1924.992 MHz, -8 kHz offset), and EU LO 1890.000 MHz straddled Ch 4/5 (-33.35/-40.83 dBFS). Next revision (NoDECT v1.1) should offset LO by +0.864 MHz into the inter-channel guard gap and add a DC notch.",
+    "eu_control_baseline": "EU DECT (1880-1900 MHz) in North America recorded clean -55.6 dBFS noise floor on non-DC channels with 0 syncs and 0 R-CRCs."
+  }
+}

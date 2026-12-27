@@ -1,27 +1,25 @@
 {
-  "schema": "piranesi.sdr-campaign/v8",
-  "firmware_version": "8.0.0",
-  "ota_sweeps_completed": 35,
-  "ota_auto_returns": 36,
+  "schema": "piranesi.sdr-campaign/v9",
+  "firmware_version": "9.0.0",
+  "ota_sweeps_completed": 37,
+  "ota_auto_returns": 38,
   "circuit_breaker_trips": 0,
   "builds": {
     "sensecap_watcher": {
-      "file": "piranesi-sdr-watcher-v8.0.0.bin",
-      "bin_bytes": 517840,
-      "bin_hex": "0x7e6d0",
-      "ota_slot_bytes": 6291456,
-      "free_pct": 91.8,
-      "sha256": "15872377d7498eea832dbd77fb9ecdeb1eee64fc7693ebcfbbd517dc82380f5a",
+      "bin": "piranesi-sdr-watcher-v9.0.0.bin",
+      "bin_bytes": 528272,
+      "free_pct": 91.6,
+      "sha256": "ac836983a96b2d918866f0f11a98b2eaa6f64945eafca637cef8b77e91551142",
       "no_tx_cmake": "PASS",
       "canary_guard": "OK"
     },
     "m5sticks3": {
-      "file": "piranesi-sdr-sticks3-v8.0.0.bin",
-      "bin_bytes": 403760,
-      "bin_hex": "0x62930",
+      "file": "piranesi-sdr-sticks3-v9.0.0.bin",
+      "bin_bytes": 414144,
+      "bin_hex": "0x651c0",
       "ota_slot_bytes": 3145728,
-      "free_pct": 87.2,
-      "sha256": "8774be32cfd39b01a6f61574deaf087656e0278cef0c81c2c69888fb6ea131ba",
+      "free_pct": 86.8,
+      "sha256": "7fcedd6d14999ccbb0ca6ebba52c7ecc7a8c1f8df29c619e51fdabb2508a8bba",
       "no_tx_cmake": "PASS",
       "canary_guard": "OK"
     }
@@ -1739,6 +1737,110 @@
       },
       "phase": "v7.0.0",
       "note": "Loaded from SD vault without host reboot; live dual_lock=1 across 34.5 MHz AWS-1 aperture (PCI=94, 2132.5+2167.0 MHz), 10/10 80 MS/s spans, fwhm 121.6 -> 20.1 m (6.05x), honest xcoh=-7.46 dB, 1,118 B strict RFC-8259 SD record."
+    },
+    {
+      "ok": true,
+      "v": "9.0.0",
+      "app": "piranesi-sdr",
+      "seq": 36,
+      "mode": "lora24_lora",
+      "band": 7,
+      "elapsed_ms": 63925,
+      "sd_file": "seq_00036_pres.json",
+      "sd_bytes": 3895,
+      "pres": {
+        "tri80": "23/23",
+        "tri_hits": [
+          2,
+          9,
+          0
+        ],
+        "tri_db": [
+          -25.02,
+          -21.44,
+          -22.99
+        ],
+        "ch": 6,
+        "mhz": 2437,
+        "g": 48,
+        "caps_40m": 925,
+        "frames_total": 170,
+        "n_links": 12,
+        "dom_frames": 57,
+        "dwell_s": 54.683,
+        "csi_rms_diff": 0.6524,
+        "amp_cv": 0.301,
+        "eigen_ratio": 0.6357,
+        "resp_bpm": 25.2,
+        "resp_fap": 0.0193,
+        "state": "ACTIVE_MOTION"
+      },
+      "phase": "v9.0.0",
+      "note": "Controlled empty-room workshop NoPresence baseline (23/23 80M spans -> 308/308 cumulative). Dense 12-AP room saturated CFO clustering slots, causing false ACTIVE_MOTION (rms=0.6524) and marginal resp_fap=0.0193 spur."
+    },
+    {
+      "ok": true,
+      "v": "9.0.0",
+      "app": "piranesi-sdr",
+      "seq": 37,
+      "mode": "lora24_lora",
+      "band": 0,
+      "elapsed_ms": 41982,
+      "sd_file": "seq_00037_dect.json",
+      "sd_bytes": 697,
+      "dect": {
+        "band": "US6",
+        "g": 52,
+        "c16": 22,
+        "sync": 8,
+        "crc": 2,
+        "rfp": 2,
+        "pp": 0,
+        "ch_db": [
+          -57.16,
+          -53.02,
+          -28.47,
+          -55.33,
+          -50.96
+        ],
+        "ch_pk_db": [
+          -50.83,
+          -31.34,
+          -26.11,
+          -43.58,
+          -40.13
+        ],
+        "ch_bursts": [
+          163,
+          101,
+          0,
+          509,
+          2622
+        ],
+        "ch_sync": [
+          0,
+          6,
+          0,
+          2,
+          0
+        ],
+        "ch_crc": [
+          0,
+          0,
+          0,
+          2,
+          0
+        ],
+        "qt": {
+          "valid": true,
+          "sn": 0,
+          "cn": 9,
+          "pscn": 31,
+          "mask": 64
+        }
+      },
+      "phase": "v9.0.0",
+      "note": "First live bare ESP32-S3 on-air US DECT 6.0 ETSI EN 300 175-3 R-CRC-16 RFP beacon decode (Ch 3 1923.264 MHz, Qt cn=9 pscn=31 mask=64, dev=328.6/323.1 kHz, zero raw RFPI). Watcher dual-OTA auto-return 38/38."
     }
   ],
   "ota_sweeps_attempted": 36,
@@ -2060,130 +2162,133 @@
     "lossless_sd_files": 2,
     "manifest_entries": 2
   },
-  "cumulative_80m_spans_ok": "285/285",
+  "cumulative_80m_spans_ok": "308/308",
   "object_sizes_watcher_v7": {
-    "objects": {
-      "app_main.c.obj": {
-        "text": 5750,
-        "data": 0,
-        "bss": 4705
-      },
-      "sdr_runner.c.obj": {
-        "text": 34892,
-        "data": 0,
-        "bss": 8
-      },
-      "sdr_sd.c.obj": {
-        "text": 7363,
-        "data": 0,
-        "bss": 6
-      },
-      "ccsds/ccsds_phy.c.obj": {
-        "text": 2497,
-        "data": 0,
-        "bss": 0
-      },
-      "ccsds/ccsds_tables.c.obj": {
-        "text": 974,
-        "data": 0,
-        "bss": 0
-      },
-      "droneid/droneid_phy.c.obj": {
-        "text": 8096,
-        "data": 0,
-        "bss": 0
-      },
-      "droneid/droneid_tables.c.obj": {
-        "text": 3233,
-        "data": 0,
-        "bss": 0
-      },
-      "dsn/dsn_phy.c.obj": {
-        "text": 4116,
-        "data": 0,
-        "bss": 0
-      },
-      "dsn/dsn_rs.c.obj": {
-        "text": 3046,
-        "data": 0,
-        "bss": 0
-      },
-      "lora24/lora24_phy.c.obj": {
-        "text": 7030,
-        "data": 0,
-        "bss": 0
-      },
-      "lora24/lora24_tables.c.obj": {
-        "text": 2075,
-        "data": 0,
-        "bss": 0
-      },
-      "no802154/no802154_phy.c.obj": {
-        "text": 6704,
-        "data": 0,
-        "bss": 0
-      },
-      "noble/noble_phy.c.obj": {
-        "text": 7096,
-        "data": 0,
-        "bss": 0
-      },
-      "noradar/noradar_lte.c.obj": {
-        "text": 13283,
-        "data": 0,
-        "bss": 0
-      },
-      "noradar/noradar_pbr.c.obj": {
-        "text": 17064,
-        "data": 0,
-        "bss": 0
-      },
-      "sdr_nr/nr_ldpc.c.obj": {
-        "text": 3621,
-        "data": 0,
-        "bss": 0
-      },
-      "sdr_nr/nr_pdcch_pdsch.c.obj": {
-        "text": 8034,
-        "data": 0,
-        "bss": 0
-      },
-      "sdr_nr/nr_polar.c.obj": {
-        "text": 3356,
-        "data": 0,
-        "bss": 0
-      },
-      "sdr_nr/nr_sib1.c.obj": {
-        "text": 1130,
-        "data": 0,
-        "bss": 0
-      },
-      "sdr_nr/nr_ssb.c.obj": {
-        "text": 11235,
-        "data": 0,
-        "bss": 131
-      },
-      "sdr_nr/nr_tables.c.obj": {
-        "text": 9142,
-        "data": 0,
-        "bss": 0
-      },
-      "shockburst/sb_phy.c.obj": {
-        "text": 3772,
-        "data": 0,
-        "bss": 0
-      },
-      "shockburst/sb_tables.c.obj": {
-        "text": 1183,
-        "data": 0,
-        "bss": 0
-      }
+    "app_main.c.obj": {
+      "text": 6331,
+      "data": 0,
+      "bss": 19153
     },
-    "nine_phy_stacks_total_text_rodata_bytes": 116687,
-    "nine_phy_stacks_total_text_rodata_kib": 113.95,
-    "nine_phy_stacks_total_bss_bytes": 131,
-    "runner_cli_sd_total_text_rodata_bytes": 48005,
-    "runner_cli_sd_total_text_rodata_kib": 46.88
+    "sdr_runner.c.obj": {
+      "text": 42214,
+      "data": 0,
+      "bss": 8
+    },
+    "sdr_sd.c.obj": {
+      "text": 10844,
+      "data": 0,
+      "bss": 6
+    },
+    "lora24/lora24_phy.c.obj": {
+      "text": 7030,
+      "data": 0,
+      "bss": 0
+    },
+    "lora24/lora24_tables.c.obj": {
+      "text": 2075,
+      "data": 0,
+      "bss": 0
+    },
+    "sdr_nr/nr_ldpc.c.obj": {
+      "text": 3621,
+      "data": 0,
+      "bss": 0
+    },
+    "sdr_nr/nr_pdcch_pdsch.c.obj": {
+      "text": 8034,
+      "data": 0,
+      "bss": 0
+    },
+    "sdr_nr/nr_polar.c.obj": {
+      "text": 3356,
+      "data": 0,
+      "bss": 0
+    },
+    "sdr_nr/nr_sib1.c.obj": {
+      "text": 1130,
+      "data": 0,
+      "bss": 0
+    },
+    "sdr_nr/nr_ssb.c.obj": {
+      "text": 11235,
+      "data": 0,
+      "bss": 131
+    },
+    "sdr_nr/nr_tables.c.obj": {
+      "text": 9142,
+      "data": 0,
+      "bss": 0
+    },
+    "droneid/droneid_phy.c.obj": {
+      "text": 8096,
+      "data": 0,
+      "bss": 0
+    },
+    "droneid/droneid_tables.c.obj": {
+      "text": 3233,
+      "data": 0,
+      "bss": 0
+    },
+    "shockburst/sb_phy.c.obj": {
+      "text": 3772,
+      "data": 0,
+      "bss": 0
+    },
+    "shockburst/sb_tables.c.obj": {
+      "text": 1183,
+      "data": 0,
+      "bss": 0
+    },
+    "ccsds/ccsds_phy.c.obj": {
+      "text": 2497,
+      "data": 0,
+      "bss": 0
+    },
+    "ccsds/ccsds_tables.c.obj": {
+      "text": 974,
+      "data": 0,
+      "bss": 0
+    },
+    "dsn/dsn_phy.c.obj": {
+      "text": 4116,
+      "data": 0,
+      "bss": 0
+    },
+    "dsn/dsn_rs.c.obj": {
+      "text": 3046,
+      "data": 0,
+      "bss": 0
+    },
+    "noradar/noradar_lte.c.obj": {
+      "text": 13283,
+      "data": 0,
+      "bss": 0
+    },
+    "noradar/noradar_pbr.c.obj": {
+      "text": 17064,
+      "data": 0,
+      "bss": 0
+    },
+    "no802154/no802154_phy.c.obj": {
+      "text": 6704,
+      "data": 0,
+      "bss": 0
+    },
+    "noble/noble_phy.c.obj": {
+      "text": 7096,
+      "data": 0,
+      "bss": 0
+    },
+    "nopresence/nopresence.c.obj": {
+      "text": 10738,
+      "data": 0,
+      "bss": 0
+    },
+    "nodect/nodect.c.obj": {
+      "text": 4710,
+      "data": 0,
+      "bss": 0
+    }
   },
   "builds_v8": {
     "sensecap_watcher_suite": {
@@ -2405,5 +2510,171 @@
       "resp_bpm": 25.2,
       "resp_fap": 1.0
     }
-  ]
+  ],
+  "suite_version": "9.0.0",
+  "phy_stacks_count": 11,
+  "watcher_80m_spans_ok": "187/187",
+  "sticks3_80m_spans_ok": "121/121",
+  "watcher_dual_ota_auto_returns": "38/38",
+  "builds_v9": {
+    "idf_version": "v6.1.1",
+    "no_tx_check": "PASS 4/4",
+    "dual_ota_canary": "OK 4/4",
+    "sensecap_watcher": {
+      "bin": "piranesi-sdr-watcher-v9.0.0.bin",
+      "bin_bytes": 528272,
+      "free_pct": 91.6,
+      "sha256": "ac836983a96b2d918866f0f11a98b2eaa6f64945eafca637cef8b77e91551142"
+    },
+    "sensecap_watcher_ble": {
+      "bin": "piranesi-ble-watcher-v9.0.0.bin",
+      "bin_bytes": 528064,
+      "free_pct": 91.6,
+      "sha256": "97e161c89330872fd750ddf1a43c14fe271d291e1e3f8bf13186586020c209be"
+    },
+    "sensecap_watcher_radar": {
+      "bin": "piranesi-radar-watcher-v9.0.0.bin",
+      "bin_bytes": 528128,
+      "free_pct": 91.6,
+      "sha256": "f4355754e2de47bb7e4a1c2c42191bb1cf6970c3ac0dea252d4356ed623e623f"
+    },
+    "m5sticks3": {
+      "bin": "piranesi-sdr-sticks3-v9.0.0.bin",
+      "bin_bytes": 414144,
+      "free_pct": 86.8,
+      "sha256": "7fcedd6d14999ccbb0ca6ebba52c7ecc7a8c1f8df29c619e51fdabb2508a8bba"
+    }
+  },
+  "object_sizes_watcher_v9": {
+    "objects": {
+      "app_main.c.obj": {
+        "text": 6331,
+        "data": 0,
+        "bss": 19153
+      },
+      "sdr_runner.c.obj": {
+        "text": 42214,
+        "data": 0,
+        "bss": 8
+      },
+      "sdr_sd.c.obj": {
+        "text": 10844,
+        "data": 0,
+        "bss": 6
+      },
+      "lora24/lora24_phy.c.obj": {
+        "text": 7030,
+        "data": 0,
+        "bss": 0
+      },
+      "lora24/lora24_tables.c.obj": {
+        "text": 2075,
+        "data": 0,
+        "bss": 0
+      },
+      "sdr_nr/nr_ldpc.c.obj": {
+        "text": 3621,
+        "data": 0,
+        "bss": 0
+      },
+      "sdr_nr/nr_pdcch_pdsch.c.obj": {
+        "text": 8034,
+        "data": 0,
+        "bss": 0
+      },
+      "sdr_nr/nr_polar.c.obj": {
+        "text": 3356,
+        "data": 0,
+        "bss": 0
+      },
+      "sdr_nr/nr_sib1.c.obj": {
+        "text": 1130,
+        "data": 0,
+        "bss": 0
+      },
+      "sdr_nr/nr_ssb.c.obj": {
+        "text": 11235,
+        "data": 0,
+        "bss": 131
+      },
+      "sdr_nr/nr_tables.c.obj": {
+        "text": 9142,
+        "data": 0,
+        "bss": 0
+      },
+      "droneid/droneid_phy.c.obj": {
+        "text": 8096,
+        "data": 0,
+        "bss": 0
+      },
+      "droneid/droneid_tables.c.obj": {
+        "text": 3233,
+        "data": 0,
+        "bss": 0
+      },
+      "shockburst/sb_phy.c.obj": {
+        "text": 3772,
+        "data": 0,
+        "bss": 0
+      },
+      "shockburst/sb_tables.c.obj": {
+        "text": 1183,
+        "data": 0,
+        "bss": 0
+      },
+      "ccsds/ccsds_phy.c.obj": {
+        "text": 2497,
+        "data": 0,
+        "bss": 0
+      },
+      "ccsds/ccsds_tables.c.obj": {
+        "text": 974,
+        "data": 0,
+        "bss": 0
+      },
+      "dsn/dsn_phy.c.obj": {
+        "text": 4116,
+        "data": 0,
+        "bss": 0
+      },
+      "dsn/dsn_rs.c.obj": {
+        "text": 3046,
+        "data": 0,
+        "bss": 0
+      },
+      "noradar/noradar_lte.c.obj": {
+        "text": 13283,
+        "data": 0,
+        "bss": 0
+      },
+      "noradar/noradar_pbr.c.obj": {
+        "text": 17064,
+        "data": 0,
+        "bss": 0
+      },
+      "no802154/no802154_phy.c.obj": {
+        "text": 6704,
+        "data": 0,
+        "bss": 0
+      },
+      "noble/noble_phy.c.obj": {
+        "text": 7096,
+        "data": 0,
+        "bss": 0
+      },
+      "nopresence/nopresence.c.obj": {
+        "text": 10738,
+        "data": 0,
+        "bss": 0
+      },
+      "nodect/nodect.c.obj": {
+        "text": 4710,
+        "data": 0,
+        "bss": 0
+      }
+    },
+    "eleven_phy_stacks_total_text_rodata_bytes": 132135,
+    "eleven_phy_stacks_total_bss_bytes": 131,
+    "runner_cli_sd_text_rodata_bytes": 59389
+  }
 }
