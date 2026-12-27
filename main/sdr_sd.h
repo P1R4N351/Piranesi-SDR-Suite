@@ -41,5 +41,6 @@ void sdr_dump_dect_json(const sdr_run_result_t *res, const char *app_name, FILE 
 void sdr_dump_btcl_json(const sdr_run_result_t *res, const char *app_name, FILE *fp);
 void sdr_dump_gsm_json(const sdr_run_result_t *res, const char *app_name, FILE *fp);
 void sdr_dump_nbiot_json(const sdr_run_result_t *res, const char *app_name, FILE *fp);
+void sdr_dump_wifi6_json(const sdr_run_result_t *res, const char *app_name, FILE *fp);
 
 #endif /* SDR_SD_H_ */

@@ -3316,6 +3316,154 @@ void sdr_run_nonbiot(uint16_t band, int64_t deadline_us, sdr_run_result_t *res)
 	       (unsigned)nb->n_cands, (unsigned)nb->n_cells);
 }
 
+/* ---- NoWiFi6: Bare ESP32-S3 40/80 MS/s IEEE 802.11ax (Wi-Fi 6) / 11n / 11g ---- */
+
+static int wifi6_ch_idx(uint8_t ch)
+{
+	if (ch == 1u) return 0;
+	if (ch == 6u) return 1;
+	return 2;
+}
+
+static uint8_t wifi6_fmt_prio(uint8_t fmt)
+{
+	if (fmt >= NOWIFI6_FMT_HE_SU) return 3u;
+	if (fmt == NOWIFI6_FMT_HT) return 2u;
+	return 1u;
+}
+
+static void wifi6_record_scan(nowifi6_run_result_t *w, const nowifi6_scan_out_t *so)
+{
+	const int ci = wifi6_ch_idx(so->ch);
+	w->stf_hits += so->stf_hits;
+	w->lsig_ok += so->lsig_ok;
+	w->legacy_ok += so->legacy_ok;
+	w->ht_ok += so->ht_ok;
+	w->he_ok += so->he_ok;
+	w->ch_cnt[ci] = (uint16_t)(w->ch_cnt[ci] + so->n_frames);
+	w->ch_he[ci] = (uint16_t)(w->ch_he[ci] + so->he_ok);
+	for (uint8_t i = 0u; i < so->n_frames; i++) {
+		const nowifi6_frame_t *f = &so->frames[i];
+		if (f->fmt == NOWIFI6_FMT_HE_SU) w->he_su++;
+		else if (f->fmt == NOWIFI6_FMT_HE_ERSU) w->he_ersu++;
+		else if (f->fmt == NOWIFI6_FMT_HE_MU) w->he_mu++;
+		else if (f->fmt == NOWIFI6_FMT_HE_TB) w->he_tb++;
+		if (f->he_ltf_ok) w->he_ltf_ok++;
+		if (f->fmt >= NOWIFI6_FMT_HE_SU) {
+			if (f->bss_color < 64u) w->bss_color_cnt[f->bss_color]++;
+			if (f->rate_or_mcs < 12u) w->mcs_hist[f->rate_or_mcs]++;
+		}
+		if (w->n_frames < SDR_WIFI6_MAX_FRAMES) {
+			w->frames[w->n_frames++] = *f;
+		} else {
+			/* Prioritize HE > HT > Legacy */
+			const uint8_t np = wifi6_fmt_prio(f->fmt);
+			for (uint8_t j = 0u; j < SDR_WIFI6_MAX_FRAMES; j++) {
+				if (wifi6_fmt_prio(w->frames[j].fmt) < np) {
+					w->frames[j] = *f;
+					break;
+				}
+			}
+		}
+	}
+}
+
+void sdr_run_nowifi6(uint16_t ch, int64_t deadline_us, sdr_run_result_t *res)
+{
+	if (!sdr_radio_ensure_init()) {
+		strncpy(res->reason, "wifi6_init_fail", sizeof(res->reason) - 1);
+		return;
+	}
+	nowifi6_ws_t *ws = (nowifi6_ws_t *)alloc_prefer_psram(sizeof(*ws));
+	uint32_t *wbuf = (uint32_t *)alloc_prefer_psram(
+		(size_t)(ESP_SDR_RX_SPAN_MAX + 2048U) * sizeof(uint32_t));
+	if (!ws || !wbuf) {
+		free(wbuf); free(ws);
+		strncpy(res->reason, "wifi6_oom", sizeof(res->reason) - 1);
+		return;
+	}
+	nowifi6_init(ws);
+	nowifi6_run_result_t *w = &res->wifi6;
+	memset(w, 0, sizeof(*w));
+	res->wifi6_active = 1u;
+	w->req_ch = (uint8_t)((ch == 1u || ch == 6u || ch == 11u) ? ch : 0u);
+	int gain = lock_optimal_rx_gain(2437u, 12, NULL);
+	if (gain < 44) gain = 44;
+	if (gain > 56) gain = 56;
+	(void)esp_sdr_rx_set_gain(gain);
+	w->gain = (int16_t)gain;
+
+	const int64_t now = esp_timer_get_time();
+	const int64_t stop = (deadline_us > now + 1000000LL) ? (deadline_us - 1000000LL) : (now + 30000000LL);
+	const int64_t pA_end = now + ((stop - now) * 35LL) / 100LL;
+	float tri_acc[3] = { 0.0f, 0.0f, 0.0f };
+	uint16_t tri_n = 0u;
+
+	/* Phase A: Simultaneous tri-channel 80 MS/s @ 2437 MHz (Ch 1 + 6 + 11) */
+	(void)esp_sdr_rx_set_lpf(0);
+	(void)esp_sdr_set_freq(2437u);
+	const float lo80 = -(float)esp_sdr_get_lo_residual_hz();
+	vTaskDelay(pdMS_TO_TICKS(2));
+	for (uint32_t k = 0u; k < 2000u && esp_timer_get_time() < pA_end; k++) {
+		struct esp_sdr_rx_span sp = { 0 };
+		if (esp_sdr_rx_capture_span_at(ESP_SDR_RATE_80MSPS, ESP_SDR_RX_SPAN_MAX,
+					       0u, 0u, NULL, NULL, &sp) == 0 && sp.count >= 2048u) {
+			const uint32_t cn = (sp.count < ESP_SDR_RX_SPAN_MAX) ? sp.count : ESP_SDR_RX_SPAN_MAX;
+			esp_sdr_rx_span_copy(&sp, 0u, cn, wbuf);
+			w->c80++; w->span80_ok++;
+			nowifi6_scan_out_t o3[3];
+			if (nowifi6_scan_80m_trich(ws, wbuf, (int)cn, lo80, o3) == 0) {
+				for (int c = 0; c < 3; c++) {
+					if (isfinite(o3[c].ch_dbfs)) tri_acc[c] += o3[c].ch_dbfs;
+					wifi6_record_scan(w, &o3[c]);
+				}
+				tri_n++;
+			}
+		}
+		if ((k & 3u) == 3u) vTaskDelay(1);
+	}
+	for (int c = 0; c < 3; c++) {
+		const float db = (tri_n > 0u) ? (tri_acc[c] / (float)tri_n) : -96.0f;
+		w->tri_db10[c] = (int16_t)lrintf(db * 10.0f);
+	}
+
+	/* Phase B: 40 MS/s dwell across Ch 1/6/11 (or pinned channel) */
+	static const uint8_t ch_tab[3] = { 1u, 6u, 11u };
+	static const uint16_t mhz_tab[3] = { 2412u, 2437u, 2462u };
+	(void)esp_sdr_rx_set_lpf(ESP_SDR_RX_LPF_AUTO);
+	for (uint32_t k = 0u; k < 8000u && esp_timer_get_time() < stop; k++) {
+		const uint8_t ci = (w->req_ch == 0u) ? (uint8_t)((k / 16u) % 3u)
+						     : (uint8_t)wifi6_ch_idx(w->req_ch);
+		if ((k & 15u) == 0u) {
+			(void)esp_sdr_set_freq(mhz_tab[ci]);
+			vTaskDelay(pdMS_TO_TICKS(1));
+		}
+		const float lo40 = -(float)esp_sdr_get_lo_residual_hz();
+		struct esp_sdr_rx_span sp = { 0 };
+		if (esp_sdr_rx_capture_span_at(ESP_SDR_RATE_40MSPS, ESP_SDR_RX_SPAN_MAX,
+					       0u, 0u, NULL, NULL, &sp) == 0 && sp.count >= 1024u) {
+			const uint32_t cn = (sp.count < ESP_SDR_RX_SPAN_MAX) ? sp.count : ESP_SDR_RX_SPAN_MAX;
+			esp_sdr_rx_span_copy(&sp, 0u, cn, wbuf);
+			w->c40++;
+			nowifi6_scan_out_t out;
+			if (nowifi6_scan_40m(ws, wbuf, (int)cn, ch_tab[ci], mhz_tab[ci], lo40, &out) == 0) {
+				wifi6_record_scan(w, &out);
+			}
+		}
+		if ((k & 7u) == 7u) vTaskDelay(1);
+	}
+	(void)esp_sdr_rx_set_gain(ESP_SDR_RX_GAIN_AUTO);
+	(void)esp_sdr_rx_set_lpf(ESP_SDR_RX_LPF_AUTO);
+	free(wbuf); free(ws);
+	res->ok = (w->c80 > 0u || w->c40 > 0u) || res->ok;
+	printf("[NOWIFI6] Done: ch=%u g=%d c80=%u c40=%u stf=%" PRIu32 " lsig=%" PRIu32
+	       " 11g=%" PRIu32 " 11n=%" PRIu32 " HE=%" PRIu32 "(su=%" PRIu32 " er=%" PRIu32
+	       " mu=%" PRIu32 " tb=%" PRIu32 ") ltf=%" PRIu32 " nf=%u\n",
+	       (unsigned)w->req_ch, (int)w->gain, (unsigned)w->c80, (unsigned)w->c40,
+	       w->stf_hits, w->lsig_ok, w->legacy_ok, w->ht_ok, w->he_ok,
+	       w->he_su, w->he_ersu, w->he_mu, w->he_tb, w->he_ltf_ok, (unsigned)w->n_frames);
+}
+
 /* ---- Compact NVS JSON Formatters (< 1024 B) ---- */
 
 static void format_spectrum_json(const sdr_run_result_t *res, char *buf, int buf_len)
@@ -3711,9 +3859,40 @@ static void format_nbiot_json(const sdr_run_result_t *res, char *buf, int buf_le
 	if (off < buf_len - 8) (void)snprintf(buf + off, (size_t)(buf_len - off), "]}}");
 }
 
+static void format_wifi6_json(const sdr_run_result_t *res, char *buf, int buf_len)
+{
+	const nowifi6_run_result_t *w = &res->wifi6;
+	int off = snprintf(
+		buf, (size_t)buf_len,
+		"{\"ok\":%s,\"v\":\"13.0.0\",\"seq\":%" PRIu32 ",\"mode\":\"%s\",\"band\":%u"
+		",\"elapsed_ms\":%" PRIu32 ",\"w6\":{\"ch\":%u,\"g\":%d,\"c80\":%u,\"c40\":%u"
+		",\"stf\":%" PRIu32 ",\"ls\":%" PRIu32 ",\"g11\":%" PRIu32 ",\"n11\":%" PRIu32
+		",\"he\":%" PRIu32 ",\"su\":%" PRIu32 ",\"er\":%" PRIu32 ",\"mu\":%" PRIu32
+		",\"tb\":%" PRIu32 ",\"ltf\":%" PRIu32 ",\"cc\":[",
+		res->ok ? "true" : "false", res->seq, sdr_mode_name(res->mode),
+		(unsigned)res->band, res->elapsed_ms, (unsigned)w->req_ch, (int)w->gain,
+		(unsigned)w->c80, (unsigned)w->c40, w->stf_hits, w->lsig_ok,
+		w->legacy_ok, w->ht_ok, w->he_ok, w->he_su, w->he_ersu,
+		w->he_mu, w->he_tb, w->he_ltf_ok);
+	int nc = 0;
+	for (uint8_t c = 0u; c < 64u && nc < 8 && off < buf_len - 40; c++) {
+		if (w->bss_color_cnt[c] > 0u) {
+			off += snprintf(buf + off, (size_t)(buf_len - off),
+					"%s[%u,%u]", nc ? "," : "", (unsigned)c, (unsigned)w->bss_color_cnt[c]);
+			nc++;
+		}
+	}
+	if (off < buf_len - 8) (void)snprintf(buf + off, (size_t)(buf_len - off), "]}}");
+}
+
 void sdr_format_result_json(const sdr_run_result_t *res, char *buf, int buf_len)
 {
 	if (buf_len <= 0) return;
+	if (res->wifi6_active) {
+		format_wifi6_json(res, buf, buf_len);
+		append_sd_json_suffix(res, buf, buf_len);
+		return;
+	}
 	if (res->nbiot_active) {
 		format_nbiot_json(res, buf, buf_len);
 		append_sd_json_suffix(res, buf, buf_len);

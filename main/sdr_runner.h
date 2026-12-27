@@ -19,6 +19,7 @@
 #include "nonbiot.h"
 #include "nopresence.h"
 #include "noradar.h"
+#include "nowifi6.h"
 
 #define SDR_SPEC_MAX_PTS    210U
 #define SDR_SPEC_MAX_PEAKS  6U
@@ -34,8 +35,34 @@
 #define SDR_GSM_MAX_CELLS   12U
 #define SDR_NBIOT_MAX_WINS  6U
 #define SDR_NBIOT_MAX_BINS  300U
-#define SDR_NBIOT_MAX_CANDS 8U
-#define SDR_NBIOT_MAX_CELLS 6U
+#define SDR_NBIOT_MAX_CANDS  8U
+#define SDR_NBIOT_MAX_CELLS  6U
+#define SDR_WIFI6_MAX_FRAMES 24U
+
+typedef struct {
+	int16_t gain;
+	uint8_t req_ch;
+	uint16_t c80;
+	uint16_t c40;
+	uint16_t span80_ok;
+	uint32_t stf_hits;
+	uint32_t lsig_ok;
+	uint32_t legacy_ok;
+	uint32_t ht_ok;
+	uint32_t he_ok;
+	uint32_t he_su;
+	uint32_t he_ersu;
+	uint32_t he_mu;
+	uint32_t he_tb;
+	uint32_t he_ltf_ok;
+	int16_t tri_db10[3];
+	uint16_t ch_cnt[3];
+	uint16_t ch_he[3];
+	uint16_t mcs_hist[12];
+	uint16_t bss_color_cnt[64];
+	uint8_t n_frames;
+	nowifi6_frame_t frames[SDR_WIFI6_MAX_FRAMES];
+} nowifi6_run_result_t;
 
 typedef struct {
 	uint32_t f_khz;
@@ -338,6 +365,9 @@ typedef struct {
 	/* NoNBIoT simultaneous 60-ch 16 MS/s NB-IoT NPSS + NSSS + NRS + NPBCH */
 	uint8_t nbiot_active;
 	nonbiot_run_result_t nbiot;
+	/* NoWiFi6 simultaneous tri-ch 80 MS/s / 40 MS/s 802.11ax/n/g decoder */
+	uint8_t wifi6_active;
+	nowifi6_run_result_t wifi6;
 	/* microSD lossless persistence metadata */
 	uint8_t sd_saved;
 	uint32_t sd_bytes;
@@ -356,6 +386,7 @@ void sdr_run_nodect(uint16_t band, int64_t deadline_us, sdr_run_result_t *res);
 void sdr_run_nobtcl(uint16_t band, int64_t deadline_us, sdr_run_result_t *res);
 void sdr_run_nogsm(uint16_t band, int64_t deadline_us, sdr_run_result_t *res);
 void sdr_run_nonbiot(uint16_t band, int64_t deadline_us, sdr_run_result_t *res);
+void sdr_run_nowifi6(uint16_t ch, int64_t deadline_us, sdr_run_result_t *res);
 void sdr_run_noaperture(uint16_t band, int64_t deadline_us, sdr_run_result_t *res);
 void sdr_run_lora24(uint8_t mode, int64_t deadline_us, sdr_run_result_t *res);
 void sdr_run_lora24_dwell(uint32_t mhz, int32_t if_khz, int bw_khz, int sf, int secs,

@@ -285,10 +285,67 @@ static void write_nbiot_section(FILE *fp, const sdr_run_result_t *res)
 	(void)fputs("]}", fp);
 }
 
+static void write_wifi6_section(FILE *fp, const sdr_run_result_t *res)
+{
+	const nowifi6_run_result_t *w = &res->wifi6;
+	fprintf(fp, ",\"wifi6\":{\"req_ch\":%u,\"g\":%d,\"c80\":%u,\"c40\":%u,\"sp80\":%u"
+		",\"stf\":%" PRIu32 ",\"lsig\":%" PRIu32 ",\"legacy\":%" PRIu32
+		",\"ht\":%" PRIu32 ",\"he\":%" PRIu32 ",\"su\":%" PRIu32 ",\"ersu\":%" PRIu32
+		",\"mu\":%" PRIu32 ",\"tb\":%" PRIu32 ",\"ltf\":%" PRIu32 ",\"tri_db\":[",
+		(unsigned)w->req_ch, (int)w->gain, (unsigned)w->c80, (unsigned)w->c40,
+		(unsigned)w->span80_ok, w->stf_hits, w->lsig_ok, w->legacy_ok,
+		w->ht_ok, w->he_ok, w->he_su, w->he_ersu, w->he_mu, w->he_tb, w->he_ltf_ok);
+	for (int c = 0; c < 3; c++) {
+		fprintf(fp, "%s%.1f", c ? "," : "", (double)w->tri_db10[c] * 0.1);
+	}
+	fprintf(fp, "],\"ch_cnt\":[%u,%u,%u],\"ch_he\":[%u,%u,%u],\"mcs\":[",
+		(unsigned)w->ch_cnt[0], (unsigned)w->ch_cnt[1], (unsigned)w->ch_cnt[2],
+		(unsigned)w->ch_he[0], (unsigned)w->ch_he[1], (unsigned)w->ch_he[2]);
+	for (int m = 0; m < 12; m++) {
+		fprintf(fp, "%s%u", m ? "," : "", (unsigned)w->mcs_hist[m]);
+	}
+	(void)fputs("],\"colors\":[", fp);
+	int nc = 0;
+	for (int c = 0; c < 64; c++) {
+		if (w->bss_color_cnt[c] > 0u) {
+			fprintf(fp, "%s[%d,%u]", nc ? "," : "", c, (unsigned)w->bss_color_cnt[c]);
+			nc++;
+		}
+	}
+	(void)fputs("],\"frames\":[", fp);
+	for (uint8_t i = 0u; i < w->n_frames; i++) {
+		const nowifi6_frame_t *f = &w->frames[i];
+		fprintf(fp, "%s{\"ch\":%u,\"w80\":%u,\"fmt\":%u,\"r\":%u,\"bw\":%u,"
+			"\"gi\":%u,\"ns\":%u,\"col\":%u,\"ul\":%u,\"ld\":%u,\"st\":%u,"
+			"\"bf\":%u,\"tx\":%u,\"len\":%u,\"ltf\":%u,\"snr\":",
+			i ? "," : "", (unsigned)f->ch, (unsigned)f->is_80m, (unsigned)f->fmt,
+			(unsigned)f->rate_or_mcs, (unsigned)f->bw_code, (unsigned)f->gi_ltf,
+			(unsigned)f->nsts, (unsigned)f->bss_color, (unsigned)f->ul_dl,
+			(unsigned)f->ldpc, (unsigned)f->stbc, (unsigned)f->txbf,
+			(unsigned)f->txop, (unsigned)f->length, (unsigned)f->he_ltf_ok);
+		write_fnum(fp, f->snr_db, 1);
+		(void)fputs(",\"ppm\":", fp); write_fnum(fp, f->cfo_ppm, 2);
+		(void)fputs(",\"lsnr\":", fp); write_fnum(fp, f->he_ltf_snr_db, 1);
+		(void)fputs(",\"tau\":", fp); write_fnum(fp, f->tau_rms_ns, 1);
+		(void)fputs(",\"rl\":", fp); write_fnum(fp, f->rho_rlsig, 3);
+		(void)fputc('}', fp);
+	}
+	(void)fputs("]}", fp);
+}
+
+void sdr_dump_wifi6_json(const sdr_run_result_t *res, const char *app_name, FILE *fp)
+{
+	if (!res || !fp) return;
+	fprintf(fp, "{\"v\":\"13.0.0\",\"app\":\"%s\"", app_name ? app_name : "piranesi-sdr");
+	write_wifi6_section(fp, res);
+	(void)fputs("}\n", fp);
+	(void)fflush(fp);
+}
+
 void sdr_dump_nbiot_json(const sdr_run_result_t *res, const char *app_name, FILE *fp)
 {
 	if (!res || !fp) return;
-	fprintf(fp, "{\"v\":\"12.0.0\",\"app\":\"%s\"", app_name ? app_name : "piranesi-sdr");
+	fprintf(fp, "{\"v\":\"13.0.0\",\"app\":\"%s\"", app_name ? app_name : "piranesi-sdr");
 	write_nbiot_section(fp, res);
 	(void)fputs("}\n", fp);
 	(void)fflush(fp);
@@ -627,6 +684,7 @@ static void write_other_section(FILE *fp, const sdr_run_result_t *res)
 
 static const char *pick_run_tag(const sdr_run_result_t *res)
 {
+	if (res->wifi6_active) return "wifi6";
 	if (res->nbiot_active) return "nbiot";
 	if (res->gsm_active) return "gsm";
 	if (res->btcl_active) return "btcl";
@@ -654,12 +712,13 @@ bool sdr_sd_save_run(const sdr_run_result_t *res, const char *app_name,
 	(void)snprintf(dst_path, sizeof(dst_path), "%s/%s", SDR_SD_DATA_DIR, fname);
 	FILE *fp = fopen(tmp_path, "wb");
 	if (!fp) return false;
-	fprintf(fp, "{\"v\":\"12.0.0\",\"app\":\"%s\",\"seq\":%" PRIu32
+	fprintf(fp, "{\"v\":\"13.0.0\",\"app\":\"%s\",\"seq\":%" PRIu32
 		",\"mode\":\"%s\",\"band\":%u,\"ok\":%s,\"elapsed_ms\":%" PRIu32
 		",\"reason\":\"%s\"",
 		app_name ? app_name : "piranesi-sdr", res->seq, sdr_mode_name(res->mode),
 		(unsigned)res->band, res->ok ? "true" : "false", res->elapsed_ms, res->reason);
-	if (res->nbiot_active) write_nbiot_section(fp, res);
+	if (res->wifi6_active) write_wifi6_section(fp, res);
+	else if (res->nbiot_active) write_nbiot_section(fp, res);
 	else if (res->gsm_active) write_gsm_section(fp, res);
 	else if (res->btcl_active) write_btcl_section(fp, res);
 	else if (res->dect_active) write_dect_section(fp, res);

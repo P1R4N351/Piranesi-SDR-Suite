@@ -15,8 +15,9 @@ idf_component_register(SRCS "app_main.c" "sdr_runner.c" "sdr_sd.c"
                             "nobtclassic/nobtclassic.c"
                             "nogsm/nogsm.c"
                             "nonbiot/nonbiot.c"
+                            "nowifi6/nowifi6.c"
                        INCLUDE_DIRS "." "lora24" "sdr_nr"
-                                    "droneid" "shockburst" "ccsds" "dsn" "noradar" "no802154" "noble" "nopresence" "nodect" "nobtclassic" "nogsm" "nonbiot"
+                                    "droneid" "shockburst" "ccsds" "dsn" "noradar" "no802154" "noble" "nopresence" "nodect" "nobtclassic" "nogsm" "nonbiot" "nowifi6"
                        REQUIRES esp_sdr sdr_os esp_timer heap freertos nvs_flash app_update esp_partition
                                 esp_driver_gpio esp_driver_spi esp_driver_i2c esp_driver_sdspi sdmmc fatfs esp_app_format)
 
@@ -72,3 +73,7 @@ set_source_files_properties(nonbiot/nonbiot.c
                             PROPERTIES COMPILE_OPTIONS "-O2;-Wall;-Wextra;-Werror")
 set_source_files_properties(nonbiot/nonbiot.c
                             PROPERTIES COMPILE_DEFINITIONS "NONBIOT_RX_ONLY=1")
+set_source_files_properties(nowifi6/nowifi6.c
+                            PROPERTIES COMPILE_OPTIONS "-O2;-Wall;-Wextra;-Werror")
+set_source_files_properties(nowifi6/nowifi6.c
+                            PROPERTIES COMPILE_DEFINITIONS "NOWIFI6_RX_ONLY=1")

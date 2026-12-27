@@ -1,27 +1,27 @@
 {
   "schema": "piranesi.sdr-campaign/v11",
-  "firmware_version": "12.0.0",
-  "ota_sweeps_completed": 41,
-  "ota_auto_returns": 42,
+  "firmware_version": "13.0.0",
+  "ota_sweeps_completed": 42,
+  "ota_auto_returns": 43,
   "circuit_breaker_trips": 0,
   "builds": {
     "sensecap_watcher": {
-      "bin": "piranesi-sdr-watcher-v12.0.0.bin",
-      "bin_bytes": 575168,
-      "bin_hex": "0x8c6c0",
+      "bin": "piranesi-sdr-watcher-v13.0.0.bin",
+      "bin_bytes": 589104,
+      "bin_hex": "0x8fd30",
       "ota_slot_bytes": 6291456,
-      "free_pct": 90.9,
-      "sha256": "efa6c8c94e65cd0f8b508cf1deb3aef463b8cdfd17982d828e59e95e51e94976",
+      "free_pct": 90.6,
+      "sha256": "136aecb7b430a24fe8c899fcca253c5663008682eb41ea549f91deb3ffd96401",
       "no_tx_cmake": "PASS",
       "canary_guard": "OK"
     },
     "m5sticks3": {
-      "file": "piranesi-sdr-sticks3-v12.0.0.bin",
-      "bin_bytes": 461104,
-      "bin_hex": "0x70930",
+      "file": "piranesi-sdr-sticks3-v13.0.0.bin",
+      "bin_bytes": 475184,
+      "bin_hex": "0x74030",
       "ota_slot_bytes": 3145728,
-      "free_pct": 85.3,
-      "sha256": "bc0b14a54286dc38f941c032b4bfa0a5c5b5cd106a984629bb6b4d7efdfdde16",
+      "free_pct": 84.9,
+      "sha256": "9d46c67dae8e112fc294a616fcb7fc73d869a7f17f80c356b9f69afbc2061a24",
       "no_tx_cmake": "PASS",
       "canary_guard": "OK"
     }
@@ -2035,10 +2035,54 @@
       },
       "phase": "v11.0.0-pre",
       "note": "NoGSM v11.0.0-pre LPF_AUTO baseline run exposed mean_pw*0.25 +6.02 dB bias, 1975.0 MHz Nyquist alias seam cliff (-5.8 dB), and rho_sch=0.45 false syncs (18/29); all three fixed and verified on M5StickS3 tightened v11.0.0 (lpf=42, fc=12, sy=4/68, ok=0; DCS-1800 fc=0, sy=0, ok=0). Auto-return 42/42."
+    },
+    {
+      "ok": true,
+      "v": "13.0.0",
+      "seq": 42,
+      "mode": "selftest",
+      "band": 7,
+      "elapsed_ms": 89039,
+      "w6": {
+        "ch": 0,
+        "g": 44,
+        "c80": 149,
+        "c40": 914,
+        "sp80": 149,
+        "stf": 2421,
+        "ls": 366,
+        "g11": 237,
+        "n11": 129,
+        "he": 0,
+        "su": 0,
+        "er": 0,
+        "mu": 0,
+        "tb": 0,
+        "ltf": 0,
+        "tri_db": [
+          -32.9,
+          -23.4,
+          -28.3
+        ],
+        "ch_cnt": [
+          37,
+          186,
+          143
+        ],
+        "ch_he": [
+          0,
+          0,
+          0
+        ],
+        "cc": []
+      },
+      "sd": 1,
+      "sd_file": "seq_00042_wifi6.json",
+      "sd_b": 4459
     }
   ],
-  "ota_sweeps_attempted": 42,
-  "ota_clean_completions": 41,
+  "ota_sweeps_attempted": 43,
+  "ota_clean_completions": 42,
   "circuit_breaker_trips_total": 1,
   "circuit_breaker_trips_v5_final": 0,
   "circuit_breaker_note": "1 pre-fix CB trip caught on v5 seq=26 (No802154 span seam overflow, panic code 4, clean auto-return to ota_1). After fixing and clearing CB (expected_seq 26 -> 25), 5/5 fixed v5.0.0 (seq=26..30), 3/3 v6.0.0 (seq=31..33), and 2/2 v7.0.0 SD-loaded sweeps (seq=34..35) returned cleanly with 0 CB trips (36/36 total auto-returns).",
@@ -2356,7 +2400,7 @@
     "lossless_sd_files": 2,
     "manifest_entries": 2
   },
-  "cumulative_80m_spans_ok": "530/530",
+  "cumulative_80m_spans_ok": "804/804",
   "object_sizes_watcher_v7": {
     "app_main.c.obj": {
       "text": 6331,
@@ -2536,8 +2580,8 @@
     "test_5_tri80m": "hits=[1,1,1], db=[-23.4,-23.7,-23.4]",
     "test_6_fault_injections": "6/6 rejected (0 false triggers)"
   },
-  "cumulative_80m_spans_watcher_ok": "305/305",
-  "cumulative_80m_spans_sticks3_ok": "225/225",
+  "cumulative_80m_spans_watcher_ok": "454/454",
+  "cumulative_80m_spans_sticks3_ok": "350/350",
   "object_sizes_watcher_v8": {
     "objects": {
       "app_main.c.obj": {
@@ -2705,11 +2749,11 @@
       "resp_fap": 1.0
     }
   ],
-  "suite_version": "12.0.0",
-  "phy_stacks_count": 14,
-  "watcher_80m_spans_ok": "305/305",
-  "sticks3_80m_spans_ok": "225/225",
-  "watcher_dual_ota_auto_returns": "42/42",
+  "suite_version": "13.0.0",
+  "phy_stacks_count": 15,
+  "watcher_80m_spans_ok": "454/454",
+  "sticks3_80m_spans_ok": "350/350",
+  "watcher_dual_ota_auto_returns": "43/43",
   "builds_v9": {
     "idf_version": "v6.1.1",
     "no_tx_check": "PASS 4/4",
@@ -3401,5 +3445,195 @@
     },
     "fourteen_phy_stacks_total_text_rodata_bytes": 168599,
     "fourteen_phy_stacks_total_bss_bytes": 131
+  },
+  "circuit_breaker_trips_v13_final": 0,
+  "builds_v13": {
+    "piranesi-ble-watcher-v13.0.0.bin": {
+      "bytes": 588864,
+      "hex": "0x8fc40",
+      "free_pct": 90.6,
+      "sha256": "75dfd812315626fdbaee3eaec15013505fe5bb51c7b2938b686ca41e169a3d8e",
+      "no_tx": "PASS",
+      "canary": "OK"
+    },
+    "piranesi-radar-watcher-v13.0.0.bin": {
+      "bytes": 588912,
+      "hex": "0x8fc70",
+      "free_pct": 90.6,
+      "sha256": "28966fbbae3c3b997cb8709f361d8cd78f9b68de6f3f55a1b19c8877e92afca9",
+      "no_tx": "PASS",
+      "canary": "OK"
+    },
+    "piranesi-sdr-sticks3-v13.0.0.bin": {
+      "bytes": 475184,
+      "hex": "0x74030",
+      "free_pct": 84.9,
+      "sha256": "9d46c67dae8e112fc294a616fcb7fc73d869a7f17f80c356b9f69afbc2061a24",
+      "no_tx": "PASS",
+      "canary": "OK"
+    },
+    "piranesi-sdr-watcher-v13.0.0.bin": {
+      "bytes": 589104,
+      "hex": "0x8fd30",
+      "free_pct": 90.6,
+      "sha256": "136aecb7b430a24fe8c899fcca253c5663008682eb41ea549f91deb3ffd96401",
+      "no_tx": "PASS",
+      "canary": "OK"
+    }
+  },
+  "object_sizes_watcher_v13": {
+    "objects": {
+      "app_main.c.obj": {
+        "text": 7496,
+        "data": 0,
+        "bss": 24697
+      },
+      "sdr_runner.c.obj": {
+        "text": 57413,
+        "data": 0,
+        "bss": 8
+      },
+      "sdr_sd.c.obj": {
+        "text": 15920,
+        "data": 0,
+        "bss": 6
+      },
+      "ccsds/ccsds_phy.c.obj": {
+        "text": 2497,
+        "data": 0,
+        "bss": 0
+      },
+      "ccsds/ccsds_tables.c.obj": {
+        "text": 974,
+        "data": 0,
+        "bss": 0
+      },
+      "droneid/droneid_phy.c.obj": {
+        "text": 8096,
+        "data": 0,
+        "bss": 0
+      },
+      "droneid/droneid_tables.c.obj": {
+        "text": 3233,
+        "data": 0,
+        "bss": 0
+      },
+      "dsn/dsn_phy.c.obj": {
+        "text": 4116,
+        "data": 0,
+        "bss": 0
+      },
+      "dsn/dsn_rs.c.obj": {
+        "text": 3046,
+        "data": 0,
+        "bss": 0
+      },
+      "lora24/lora24_phy.c.obj": {
+        "text": 7030,
+        "data": 0,
+        "bss": 0
+      },
+      "lora24/lora24_tables.c.obj": {
+        "text": 2075,
+        "data": 0,
+        "bss": 0
+      },
+      "no802154/no802154_phy.c.obj": {
+        "text": 6704,
+        "data": 0,
+        "bss": 0
+      },
+      "noble/noble_phy.c.obj": {
+        "text": 7096,
+        "data": 0,
+        "bss": 0
+      },
+      "nobtclassic/nobtclassic.c.obj": {
+        "text": 8544,
+        "data": 0,
+        "bss": 0
+      },
+      "nodect/nodect.c.obj": {
+        "text": 5040,
+        "data": 0,
+        "bss": 0
+      },
+      "nogsm/nogsm.c.obj": {
+        "text": 11733,
+        "data": 0,
+        "bss": 0
+      },
+      "nonbiot/nonbiot.c.obj": {
+        "text": 15857,
+        "data": 0,
+        "bss": 0
+      },
+      "nopresence/nopresence.c.obj": {
+        "text": 10738,
+        "data": 0,
+        "bss": 0
+      },
+      "noradar/noradar_lte.c.obj": {
+        "text": 13283,
+        "data": 0,
+        "bss": 0
+      },
+      "noradar/noradar_pbr.c.obj": {
+        "text": 17064,
+        "data": 0,
+        "bss": 0
+      },
+      "nowifi6/nowifi6.c.obj": {
+        "text": 11685,
+        "data": 0,
+        "bss": 0
+      },
+      "sdr_nr/nr_ldpc.c.obj": {
+        "text": 3621,
+        "data": 0,
+        "bss": 0
+      },
+      "sdr_nr/nr_pdcch_pdsch.c.obj": {
+        "text": 8034,
+        "data": 0,
+        "bss": 0
+      },
+      "sdr_nr/nr_polar.c.obj": {
+        "text": 3356,
+        "data": 0,
+        "bss": 0
+      },
+      "sdr_nr/nr_sib1.c.obj": {
+        "text": 1130,
+        "data": 0,
+        "bss": 0
+      },
+      "sdr_nr/nr_ssb.c.obj": {
+        "text": 11235,
+        "data": 0,
+        "bss": 131
+      },
+      "sdr_nr/nr_tables.c.obj": {
+        "text": 9142,
+        "data": 0,
+        "bss": 0
+      },
+      "shockburst/sb_phy.c.obj": {
+        "text": 3772,
+        "data": 0,
+        "bss": 0
+      },
+      "shockburst/sb_tables.c.obj": {
+        "text": 1183,
+        "data": 0,
+        "bss": 0
+      }
+    },
+    "fifteen_phy_stacks_total_text_rodata_bytes": 180284,
+    "fifteen_phy_stacks_total_text_rodata_kib": 176.06,
+    "fifteen_phy_stacks_total_bss_bytes": 131,
+    "runner_cli_sd_text_rodata_bytes": 80829,
+    "runner_cli_sd_text_rodata_kib": 78.93,
+    "runner_cli_sd_bss_bytes": 24711
   }
 }

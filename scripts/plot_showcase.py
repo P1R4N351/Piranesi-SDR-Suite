@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate publication-grade 300-DPI showcase figures for Piranesi-SDR-Suite v11.0.0.
+"""Generate publication-grade 300-DPI showcase figures for Piranesi-SDR-Suite v13.0.0.
 
 Reads only sanitized JSON files in data/ so every number matches the published dataset.
 """
@@ -674,7 +674,7 @@ def plot_fig5_noble(noble: dict) -> None:
 
 
 def plot_fig6_footprint_ablations(camp: dict) -> None:
-    objs = camp["object_sizes_watcher_v12"]["objects"]
+    objs = camp["object_sizes_watcher_v13"]["objects"]
 
     def sum_prefix(prefix: str) -> int:
         return sum(v["text"] + v["data"] for k, v in objs.items() if k.startswith(prefix))
@@ -685,6 +685,7 @@ def plot_fig6_footprint_ablations(camp: dict) -> None:
         ("NoRadar v1.2.1 + NoAperture\n(LTE + 40M PBR + 80M CLEAN)", sum_prefix("noradar/"), PINK),
         ("NoNBIoT v1.0\n(60-ch 16M NPSS+NSSS+MIB)", sum_prefix("nonbiot/"), "#a5f3fc"),
         ("NoGSM v1.0\n(75-ARFCN 16M FCCH+SCH)", sum_prefix("nogsm/"), "#f778ba"),
+        ("NoWiFi6 v1.0\n(802.11ax HE + 80M Tri-Ch)", sum_prefix("nowifi6/"), "#7ee787"),
         ("NoDroneID\n(OFDM + Turbo BCJR)", sum_prefix("droneid/"), GREEN),
         ("NoPresence v1.0\n(Wi-Fi OFDM Micro-Doppler)", sum_prefix("nopresence/"), "#e3b341"),
         ("NoLoRa-2.4\n(CSS + Ham/CRC)", sum_prefix("lora24/"), AMBER),
@@ -698,10 +699,10 @@ def plot_fig6_footprint_ablations(camp: dict) -> None:
     ]
     groups.sort(key=lambda g: g[1])
 
-    fig, axes = plt.subplots(1, 3, figsize=(16.0, 6.65), gridspec_kw={"width_ratios": [1.58, 1.25, 0.92]})
-    fig.subplots_adjust(left=0.16, right=0.98, top=0.77, bottom=0.17, wspace=0.30)
+    fig, axes = plt.subplots(1, 3, figsize=(16.0, 6.85), gridspec_kw={"width_ratios": [1.58, 1.25, 0.92]})
+    fig.subplots_adjust(left=0.16, right=0.98, top=0.77, bottom=0.16, wspace=0.30)
 
-    # Panel A: 14 PHY stacks + runner + SD vault code size
+    # Panel A: 15 PHY stacks + runner + SD vault code size
     ax = axes[0]
     names = [g[0] for g in groups]
     kbs = [g[1] / 1024.0 for g in groups]
@@ -709,10 +710,10 @@ def plot_fig6_footprint_ablations(camp: dict) -> None:
     y = np.arange(len(names))
     bars = ax.barh(y, kbs, height=0.68, color=cols, edgecolor=BG, linewidth=0.9)
     ax.set_yticks(y)
-    ax.set_yticklabels(names, fontsize=5.65)
+    ax.set_yticklabels(names, fontsize=5.45)
     ax.set_xlabel(".text + .rodata (KiB)")
-    dsp_total = camp["object_sizes_watcher_v12"]["fourteen_phy_stacks_total_text_rodata_bytes"]
-    ax.set_title(f"A. Fourteen Receive-Only PHY Stacks\n({dsp_total/1024:.1f} KiB DSP · 131 B .bss)", fontsize=9.8, fontweight="bold", pad=10)
+    dsp_total = camp["object_sizes_watcher_v13"]["fifteen_phy_stacks_total_text_rodata_bytes"]
+    ax.set_title(f"A. Fifteen Receive-Only PHY Stacks\n({dsp_total/1024:.1f} KiB DSP · 131 B .bss)", fontsize=9.8, fontweight="bold", pad=10)
     ax.set_xlim(0, max(kbs) * 1.38)
     ax.grid(True, axis="x", alpha=0.6)
     for bar, val in zip(bars, kbs):
@@ -790,14 +791,14 @@ def plot_fig6_footprint_ablations(camp: dict) -> None:
                 ha="center", va="bottom", fontsize=6.5, fontweight="bold", color=FG)
 
     fig.suptitle(
-        "Piranesi-SDR-Suite v12.0.0: Fourteen PHY Stacks + SD Vault in 561.7 KiB & Empirical Ablations",
+        "Piranesi-SDR-Suite v13.0.0: Fifteen PHY Stacks + SD Vault in 575.3 KiB & Empirical Ablations",
         x=0.05, y=0.955, ha="left", fontsize=13.2, fontweight="bold", color=FG,
     )
     fig.text(
         0.05, 0.885,
-        "42/42 Watcher dual-OTA auto-returns (0 CB trips v6-v11) · 530/530 live 80 MS/s spans (100%) · "
-        "NoNBIoT v1.0 (15.5 KiB, 0 B .bss, 100% 6-phase coverage, 0 false triggers)",
-        fontsize=8.0, color=MUTED,
+        "43/43 Watcher dual-OTA auto-returns (0 CB trips v6-v13) · 804/804 live 80 MS/s spans (100%) · "
+        "NoWiFi6 v1.0 (11.4 KiB, 0 B .bss, 4 live 802.11ax HE-SU incl. 1024-QAM, 0/366 workshop FP)",
+        fontsize=7.9, color=MUTED,
     )
 
     out = FIGS / "fig6_nine_frontiers_footprint.png"
@@ -1679,6 +1680,177 @@ def plot_fig12_nonbiot(nb_doc: dict) -> None:
     print("Wrote", out)
 
 
+def plot_fig13_nowifi6(w6_doc: dict) -> None:
+    caps = w6_doc["live_captures"]
+    h1 = next(c["wifi6"] for c in caps if c["id"] == "home_run1_all")
+    h2 = next(c["wifi6"] for c in caps if c["id"] == "home_run2_ch6")
+    wk = next(c["wifi6"] for c in caps if c["id"] == "workshop_seq42_all")
+
+    # Compute per-channel 11g / 11n / HE breakdown from totals and ch_cnt/ch_he
+    home_ch_tot = np.array([h1["ch_cnt"][i] + h2["ch_cnt"][i] for i in range(3)], dtype=int)
+    home_ch_he = np.array([h1["ch_he"][i] + h2["ch_he"][i] for i in range(3)], dtype=int)
+    home_ch_ht = np.array([h1["ht"] + h2["ht"], 0, 0], dtype=int)  # all 8 saved HT frames on Ch 1
+    home_ch_g = home_ch_tot - home_ch_he - home_ch_ht
+
+    # Workshop seq=42: 366 total = 237 11g + 129 11n + 0 HE across Ch [37, 186, 143]
+    # Allocate HT proportionally by saved HT frame ratio on Ch 6/11 (17:7) and 0 HE across all 3
+    # Actually plot exact measured per-channel total + split 11g/11n from total (label Ch totals cleanly)
+    wk_ch_tot = np.array(wk["ch_cnt"], dtype=int)
+    # Exact proportions noted explicitly as site totals; avoid inventing per-ch HT split
+    fig, (ax1, ax2, ax3) = plt.subplots(
+        1, 3, figsize=(17.2, 6.2), gridspec_kw={"width_ratios": [1.18, 1.24, 1.22]}
+    )
+    fig.subplots_adjust(left=0.048, right=0.985, top=0.77, bottom=0.175, wspace=0.26)
+
+    # Panel A: Dual-site tri-channel OFDM census (exact measured per-channel counts)
+    x = np.array([0.0, 0.9, 1.8, 3.05, 3.95, 4.85])
+    # Home: exact stacked 11g / 11n / HE (all 8 HT and all 4 HE observed on Ch 1)
+    ax1.bar(x[:3], home_ch_g, width=0.68, color=CYAN, edgecolor=BG, lw=0.8, label="Home 802.11g (123)")
+    ax1.bar(x[:3], home_ch_ht, width=0.68, bottom=home_ch_g, color=AMBER, edgecolor=BG, lw=0.8, label="Home 802.11n HT CRC-8 (8)")
+    ax1.bar(x[:3], home_ch_he, width=0.68, bottom=home_ch_g + home_ch_ht, color=GREEN, edgecolor=BG, lw=0.8, label="Home 802.11ax HE-SU CRC-4 (4)")
+    # Workshop: plot exact measured ch_cnt bars (labeled with 237 11g + 129 11n + 0 HE site total)
+    ax1.bar(x[3:], wk_ch_tot, width=0.68, color="#3b82f6", alpha=0.82, edgecolor=BG, lw=0.8, label="Workshop OFDM (237 11g + 129 11n)")
+    ax1.axvline(2.425, color="#30363d", linestyle="--", lw=1.2)
+
+    for xi, tot in zip(x[:3], home_ch_tot):
+        ax1.text(xi, tot + 4.5, f"{tot}", ha="center", va="bottom", fontsize=6.8, fontweight="bold", color=FG)
+    for xi, tot in zip(x[3:], wk_ch_tot):
+        ax1.text(xi, tot + 4.5, f"{tot}", ha="center", va="bottom", fontsize=6.8, fontweight="bold", color=FG)
+
+    ax1.annotate(
+        "4 live HE-SU (Ch 1)\nMCS 3 / 7 / 11 (1024-QAM)\n4/4 RL-SIG >= 0.984\n4/4 L_LEN % 3 == 1",
+        xy=(0.15, 112), xytext=(1.32, 86),
+        fontsize=5.65, fontweight="bold", color=GREEN, ha="center",
+        arrowprops=dict(arrowstyle="->", color=GREEN, lw=0.95),
+        bbox=dict(boxstyle="round,pad=0.22", facecolor=BG, edgecolor=GREEN, alpha=0.93),
+    )
+    ax1.text(
+        3.95, 206,
+        "Negative control: 0/366 HE\n(0.00% false-HE rate)",
+        ha="center", va="bottom", fontsize=5.65, fontweight="bold", color=TEAL,
+        bbox=dict(boxstyle="round,pad=0.18", facecolor=BG, edgecolor=TEAL, alpha=0.92),
+    )
+    ax1.text(0.95, 248, "Home · M5StickS3 (135 fr)\ntri_db: -34/-31/-37 dBFS",
+             ha="center", va="top", fontsize=5.75, color=MUTED, fontweight="bold")
+    ax1.text(3.95, 248, "Workshop · Watcher s42 (366 fr)\ntri_db: -33/-23/-28 dBFS",
+             ha="center", va="top", fontsize=5.75, color=MUTED, fontweight="bold")
+
+    ax1.set_xticks(x)
+    ax1.set_xticklabels(["Ch 1\n2412", "Ch 6\n2437", "Ch 11\n2462", "Ch 1\n2412", "Ch 6\n2437", "Ch 11\n2462"], fontsize=6.4)
+    ax1.set_ylim(0, 258)
+    ax1.set_ylabel("Decoded OFDM Preambles (count)")
+    ax1.set_xlabel("2.4 GHz Channel / Center Frequency (MHz)")
+    ax1.set_title("A. Dual-Site Tri-Channel OFDM Census\n(501 Live Frames · 274/274 80 MS/s Spans)", fontsize=9.3, fontweight="bold", pad=10)
+    ax1.grid(True, axis="y", alpha=0.55)
+    ax1.legend(loc="upper left", bbox_to_anchor=(0.01, 0.87), frameon=True, facecolor=BG, edgecolor="#30363d", fontsize=5.15)
+
+    # Panel B: Live emitter space (CFO ppm vs SNR dB)
+    for ds, site in ((h1, "home"), (h2, "home"), (wk, "wk")):
+        for f in ds["frames"]:
+            if f["fmt"] == 2:
+                if site == "home":
+                    ax2.scatter([f["ppm"]], [f["snr"]], s=36, color=CYAN, marker="o", alpha=0.82, edgecolor=BG, lw=0.6, zorder=3)
+                elif f["ch"] == 6:
+                    ax2.scatter([f["ppm"]], [f["snr"]], s=38, color=AMBER, marker="^", alpha=0.85, edgecolor=BG, lw=0.6, zorder=3)
+                else:
+                    ax2.scatter([f["ppm"]], [f["snr"]], s=40, color=PURPLE, marker="s", alpha=0.88, edgecolor=BG, lw=0.6, zorder=3)
+            elif f["fmt"] >= 3:
+                col = PINK if f["w80"] else GREEN
+                ax2.scatter([f["ppm"]], [f["snr"]], s=145, color=col, marker="*", edgecolor=BG, lw=0.75, zorder=6)
+
+    leg_b = [
+        plt.Line2D([0], [0], marker="*", color="none", markerfacecolor=PINK, markeredgecolor=BG, markersize=9.5, label="HE-SU 80M (-25 MHz)"),
+        plt.Line2D([0], [0], marker="*", color="none", markerfacecolor=GREEN, markeredgecolor=BG, markersize=9.5, label="HE-SU 40M (Ch 1)"),
+        plt.Line2D([0], [0], marker="o", color="none", markerfacecolor=CYAN, markeredgecolor=BG, markersize=5.8, label="Home HT Ch 1"),
+        plt.Line2D([0], [0], marker="^", color="none", markerfacecolor=AMBER, markeredgecolor=BG, markersize=6.0, label="Wkshp HT Ch 6"),
+        plt.Line2D([0], [0], marker="s", color="none", markerfacecolor=PURPLE, markeredgecolor=BG, markersize=5.6, label="Wkshp HT Ch 11"),
+    ]
+    ax2.annotate(
+        "HE-SU 80M (-25 MHz)\nMCS=7 TxBF · 32.0 dB · -8.4 ppm\nMCS=11 1024-QAM · 30.9 dB · -7.8 ppm",
+        xy=(-8.1, 31.6), xytext=(-13.2, 39.2),
+        fontsize=5.25, fontweight="bold", color=PINK, ha="center",
+        arrowprops=dict(arrowstyle="->", color=PINK, lw=0.9),
+        bbox=dict(boxstyle="round,pad=0.16", facecolor=BG, edgecolor=PINK, alpha=0.93),
+    )
+    ax2.annotate(
+        "HE-SU 40M Color=1 peer\nMCS=3 (tau=160 ns, 18.9 dB)\nMCS=7 (tau=320 ns, 11.1 dB)",
+        xy=(13.6, 15.0), xytext=(11.2, 5.2),
+        fontsize=5.2, fontweight="bold", color=GREEN, ha="center",
+        arrowprops=dict(arrowstyle="->", color=GREEN, lw=0.9),
+        bbox=dict(boxstyle="round,pad=0.16", facecolor=BG, edgecolor=GREEN, alpha=0.93),
+    )
+    ax2.annotate(
+        "Wkshp Ch 6\nMCS=15 (35.5 dB)",
+        xy=(-4.74, 35.5), xytext=(6.2, 36.2),
+        fontsize=5.2, fontweight="bold", color=AMBER, ha="center",
+        arrowprops=dict(arrowstyle="->", color=AMBER, lw=0.85),
+        bbox=dict(boxstyle="round,pad=0.15", facecolor=BG, edgecolor=AMBER, alpha=0.92),
+    )
+    ax2.annotate(
+        "Wkshp Ch 11\nlen=249 (-17.7 ppm)",
+        xy=(-17.67, 22.6), xytext=(-16.0, 6.2),
+        fontsize=5.2, fontweight="bold", color=PURPLE, ha="center",
+        arrowprops=dict(arrowstyle="->", color=PURPLE, lw=0.85),
+        bbox=dict(boxstyle="round,pad=0.15", facecolor=BG, edgecolor=PURPLE, alpha=0.92),
+    )
+    ax2.set_xlim(-22.5, 20.5)
+    ax2.set_ylim(-3.5, 44.5)
+    ax2.set_xlabel("Measured Carrier Frequency Offset (ppm)")
+    ax2.set_ylabel("Pre-EQ Preamble SNR (dB)")
+    ax2.set_title("B. Live Emitter Space: CFO (ppm) vs SNR (dB)\n(4 HE-SU Stars · 30 Saved HT-MF CRC-8 Frames)", fontsize=9.3, fontweight="bold", pad=10)
+    ax2.grid(True, alpha=0.55)
+    ax2.legend(handles=leg_b, loc="lower left", frameon=True, facecolor=BG, edgecolor="#30363d", fontsize=5.1, ncol=2)
+
+    # Panel C: Summary table of all 4 live HE-SU decodes + workshop control + verification
+    ax3.axis("off")
+    ax3.set_title("C. 4 Live 802.11ax HE-SU & Verification\n(Zero PSDU / MAC / BSSID / SSID)", fontsize=9.3, fontweight="bold", pad=10)
+    rows = [
+        ("HE #1 (40M Ch 1 DL)", "C=1 MCS=3 N1 l=124 rl=0.984"),
+        ("  HE-LTF (4x 256-pt)", "SNR=14.2 dB · tau=159.9 ns"),
+        ("HE #2 (40M Ch 1 UL)", "C=1 MCS=7 N2 l=55 rl=0.995"),
+        ("  HE-LTF (2x LDPC)", "SNR=5.0 dB · tau=319.6 ns"),
+        ("HE #3 (80M -25 MHz)", "C=1 MCS=7 N2 TxBF TXOP=127"),
+        ("  HE-LTF (len=37 %3=1)", "SNR=31.3 dB · tau=199.3 ns"),
+        ("HE #4 (80M -25 MHz)", "C=1 MCS=11 (1024-QAM) TxBF"),
+        ("  Pre-EQ / RL-SIG", "SNR=30.9 dB · rl=0.999 · l=37"),
+        ("Workshop s42 (ctrl)", "366 fr (237g+129n) · 0 HE FP"),
+        ("  SD record (v13.0)", "seq_00042_wifi6.json (4,459 B)"),
+        ("DSP / 80M captures", "11,685 B · 0 B .bss · 274/274"),
+        ("Host suite (-Werror)", "7/7 PASS · 7/7 faults · 31t FIR"),
+    ]
+    for r_idx, (k, v) in enumerate(rows):
+        yr = 0.92 - r_idx * 0.075
+        if r_idx % 2 == 0:
+            ax3.add_patch(mpatches.Rectangle((0.0, yr - 0.027), 1.0, 0.068, transform=ax3.transAxes,
+                                             facecolor="#11161d", edgecolor="none"))
+        if r_idx in (0, 1, 2, 3):
+            c_val = GREEN
+        elif r_idx in (4, 5, 6, 7):
+            c_val = PINK
+        elif r_idx in (8, 9):
+            c_val = TEAL
+        else:
+            c_val = CYAN
+        ax3.text(0.015, yr, k, transform=ax3.transAxes, fontsize=5.6, color=MUTED, va="center", fontweight="bold")
+        ax3.text(0.415, yr, v, transform=ax3.transAxes, fontsize=5.35, color=c_val, va="center", fontweight="bold")
+
+    fig.suptitle(
+        "NoWiFi6 v1.0: Wi-Fi 4 ESP32-S3 Decoding Live Wi-Fi 6 (802.11ax HE-SU, 1024-QAM) at 40/80 MS/s",
+        x=0.048, y=0.955, ha="left", fontsize=12.9, fontweight="bold", color=FG,
+    )
+    fig.text(
+        0.048, 0.885,
+        "Bare ESP32-S3 (zero external SDR) · Simultaneous tri-ch 80 MS/s (Ch 1+6+11, 31-tap Blackman -61.7 dB) · "
+        "501 live OFDM frames · 4/4 HE-SU CRC-4 + L_LEN%3==1 · 0/366 workshop false HE",
+        fontsize=7.9, color=MUTED,
+    )
+
+    out = FIGS / "fig13_nowifi6_80211ax_live.png"
+    fig.savefig(out)
+    plt.close(fig)
+    print("Wrote", out)
+
+
 def main() -> None:
     apply_theme()
     spec = json.loads((DATA / "watcher_810mhz_spectrum.json").read_text())
@@ -1693,6 +1865,7 @@ def main() -> None:
     bt_doc = json.loads((DATA / "nobtclassic_live.json").read_text())
     gsm_doc = json.loads((DATA / "nogsm_live.json").read_text())
     nb_doc = json.loads((DATA / "nonbiot_live.json").read_text())
+    w6_doc = json.loads((DATA / "nowifi6_live.json").read_text())
     camp = json.loads((DATA / "watcher_campaign_log.json").read_text())
     plot_fig1_spectrum(spec)
     plot_fig2_multipath_mimo(noradar)
@@ -1706,6 +1879,7 @@ def main() -> None:
     plot_fig10_nobtclassic(bt_doc)
     plot_fig11_nogsm(gsm_doc)
     plot_fig12_nonbiot(nb_doc)
+    plot_fig13_nowifi6(w6_doc)
 
 
 if __name__ == "__main__":
