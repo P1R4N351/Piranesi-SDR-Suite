@@ -655,8 +655,10 @@ static void pbch_crs_6prb(int lp, int port, int pci, float ref_r[12], float ref_
 				2U * (uint32_t)pci + 1U;
 	uint32_t x1 = 0U, x2 = 0U;
 	noradar_gold_init(c_init, &x1, &x2);
-	/* Advance past 110 - 6 = 104 PRBs -> mp starts at 104 -> 2*104 = 208 pairs = 416 bits. */
-	for (int i = 0; i < 416; i++) (void)noradar_gold_bit(&x1, &x2);
+	/* TS 36.211 6.10.1 maps the first pilot to m' = 110 - 6.
+	 * Each QPSK pilot consumes two Gold bits. */
+	const int first_crs_bit = 2 * (110 - 6);
+	for (int i = 0; i < first_crs_bit; i++) (void)noradar_gold_bit(&x1, &x2);
 	int v = 0;
 	if (port == 0) v = (lp == 0) ? 0 : 3;
 	else if (port == 1) v = (lp == 0) ? 3 : 0;
@@ -1038,6 +1040,11 @@ int noradar_decode_mib_16m(noradar_lte_ws_t *ws, const uint32_t *words, int n,
 }
 
 #ifndef NORADAR_RX_ONLY
+void noradar_test_pbch_crs_6prb(int lp, int port, int pci,
+				float ref_r[12], float ref_i[12], int kpos[12])
+{
+	pbch_crs_6prb(lp, port, pci, ref_r, ref_i, kpos);
+}
 static uint32_t nr_xorshift32(uint32_t *st)
 {
 	uint32_t x = *st;

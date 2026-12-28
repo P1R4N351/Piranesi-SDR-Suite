@@ -244,6 +244,8 @@ bool noradar_process_cpi(const noradar_pulse_t *pulses, uint16_t n_pulses,
 
 #ifndef NORADAR_RX_ONLY
 /* Host testbench helpers (excluded on embedded RX-only builds). */
+void noradar_test_pbch_crs_6prb(int lp, int port, int pci,
+				float ref_r[12], float ref_i[12], int kpos[12]);
 void noradar_synth_lte_pss_sss_mib(uint32_t *words, int n, int sf0_u0_raw, int pci,
 				   noradar_layout_t layout, int sf_half, int nprb,
 				   int ports, int sfn, float cfo_hz, float amp,
