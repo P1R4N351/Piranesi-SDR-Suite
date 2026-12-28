@@ -4775,7 +4775,7 @@ static void format_otdoa_json(const sdr_run_result_t *res, char *buf, int buf_le
 	const nootdoa_run_result_t *o = &res->otdoa;
 	int off = snprintf(
 		buf, (size_t)buf_len,
-		"{\"ok\":%s,\"v\":\"15.0.0\",\"seq\":%" PRIu32 ",\"mode\":\"%s\",\"band\":%u"
+		"{\"ok\":%s,\"v\":\"" SDR_FIRMWARE_VERSION "\",\"seq\":%" PRIu32 ",\"mode\":\"%s\",\"band\":%u"
 		",\"elapsed_ms\":%" PRIu32 ",\"ot\":{\"b\":%u,\"g\":%d,\"ppb\":%" PRId32
 		",\"c16\":%u,\"sc\":%u,\"sic\":%" PRIu32 ",\"prs\":%" PRIu32
 		",\"cf\":%u,\"cs\":%u,\"cl\":[",

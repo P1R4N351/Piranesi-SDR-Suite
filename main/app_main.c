@@ -195,7 +195,7 @@ static bool dispatch_cli(char *line)
 	if (line[0] == '\0' || strcmp(line, "help") == 0) {
 		printf("Commands: help | status | selftest | spectrum <f0> <f1> [step] | chronos | radar [band] | aperture [band] | presence [0|1|6|11] | dect [us|eu] [s] | btclassic [s] | wifi6 [0|1|6|11] [s] | otdoa [b2|b66|b41|b3|all] [s] | umts [b2|b4|b3|b1] [s] | nbiot [b2|b66|b3|b7|all] [s] | gsm [pcs|dcs] [s] | zigbee | 802154 | ble [41|66] | lora24 [elrs|lora|all] | dwell <mhz> <if> <bw> <sf> [s] | nr_scan [band] | droneid | shockburst | sband | dsn | corr <ppb> | sd_apps | sd_load <app.bin> | iq_save <mhz> <16|40|80> | stay | return\n");
 	} else if (strcmp(line, "status") == 0) {
-		printf("[STATUS] %s v15.0.0 sd=%d ready=%d freq=%" PRIu32 " corr=%" PRId32 " lte=%u zig=%" PRIu32 "/%" PRIu32 " ble=%" PRIu32 "/%" PRIu32 " nr=%" PRIu32 "/%" PRIu32
+		printf("[STATUS] %s v" SDR_FIRMWARE_VERSION " sd=%d ready=%d freq=%" PRIu32 " corr=%" PRId32 " lte=%u zig=%" PRIu32 "/%" PRIu32 " ble=%" PRIu32 "/%" PRIu32 " nr=%" PRIu32 "/%" PRIu32
 		       " sib1=%u l24=%" PRIu32 "/%" PRIu32 " did=%" PRIu32 " sb=%" PRIu32 " dsn=%" PRIu32 "\n",
 		       SDR_APP_NAME, sdr_sd_is_mounted() ? 1 : 0, esp_sdr_ready ? 1 : 0, esp_sdr_get_freq(), esp_sdr_get_freq_corr_ppb(),
 		       (unsigned)g_res.lte_n, g_res.zig_sfd, g_res.zig_crc, g_res.ble_crc1m, g_res.ble_crc2m,
@@ -532,7 +532,7 @@ void app_main(void)
 		sdr_set_saved_xtal_ppb(saved_ppb);
 	}
 
-	printf("\n[SDR] %s v15.0.0 | slot=%s return=%s sd=%d | mode=%s(%" PRIu8 ") band=%u seq=%" PRIu32 " dur=%us saved_ppb=%ld\n",
+	printf("\n[SDR] %s v" SDR_FIRMWARE_VERSION " | slot=%s return=%s sd=%d | mode=%s(%" PRIu8 ") band=%u seq=%" PRIu32 " dur=%us saved_ppb=%ld\n",
 	       SDR_APP_NAME, running ? running->label : "?", g_return_part ? g_return_part->label : "?",
 	       sdr_sd_is_mounted() ? 1 : 0, sdr_mode_name(mode), mode, (unsigned)band, seq, (unsigned)dur_s, (long)saved_ppb);
 	printf("[SDR] guard=%.32s\n", k_dual_ota_canary);

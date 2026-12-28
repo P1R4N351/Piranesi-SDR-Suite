@@ -45,7 +45,7 @@ foreach(map "${home_dir}=~" "${idf_dir}=/IDF" "${repo}=.")
   endif()
 endforeach()
 
-set(PROJECT_VER "15.0.0")
+set(PROJECT_VER "15.0.1")
 project(${SDR_PROJECT_NAME})
 
 add_custom_command(TARGET ${CMAKE_PROJECT_NAME}.elf POST_BUILD

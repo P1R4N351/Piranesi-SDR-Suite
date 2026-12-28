@@ -22,6 +22,8 @@ idf_component_register(SRCS "app_main.c" "sdr_runner.c" "sdr_sd.c"
                                     "droneid" "shockburst" "ccsds" "dsn" "noradar" "no802154" "noble" "nopresence" "nodect" "nobtclassic" "nogsm" "nonbiot" "nowifi6" "noumts" "nootdoa"
                        REQUIRES esp_sdr sdr_os esp_timer heap freertos nvs_flash app_update esp_partition
                                 esp_driver_gpio esp_driver_spi esp_driver_i2c esp_driver_sdspi sdmmc fatfs esp_app_format)
+idf_build_get_property(firmware_version PROJECT_VER)
+target_compile_definitions(${COMPONENT_LIB} PRIVATE SDR_FIRMWARE_VERSION="${firmware_version}")
 
 set_source_files_properties(
     lora24/lora24_tables.c lora24/lora24_phy.c

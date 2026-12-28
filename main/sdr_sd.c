@@ -425,7 +425,7 @@ static void write_otdoa_section(FILE *fp, const sdr_run_result_t *res)
 void sdr_dump_otdoa_json(const sdr_run_result_t *res, const char *app_name, FILE *fp)
 {
 	if (!res || !fp) return;
-	fprintf(fp, "{\"v\":\"15.0.0\",\"app\":\"%s\"", app_name ? app_name : "piranesi-sdr");
+	fprintf(fp, "{\"v\":\"" SDR_FIRMWARE_VERSION "\",\"app\":\"%s\"", app_name ? app_name : "piranesi-sdr");
 	write_otdoa_section(fp, res);
 	(void)fputs("}\n", fp);
 	(void)fflush(fp);
@@ -821,7 +821,7 @@ bool sdr_sd_save_run(const sdr_run_result_t *res, const char *app_name,
 	(void)snprintf(dst_path, sizeof(dst_path), "%s/%s", SDR_SD_DATA_DIR, fname);
 	FILE *fp = fopen(tmp_path, "wb");
 	if (!fp) return false;
-	fprintf(fp, "{\"v\":\"15.0.0\",\"app\":\"%s\",\"seq\":%" PRIu32
+	fprintf(fp, "{\"v\":\"" SDR_FIRMWARE_VERSION "\",\"app\":\"%s\",\"seq\":%" PRIu32
 		",\"mode\":\"%s\",\"band\":%u,\"ok\":%s,\"elapsed_ms\":%" PRIu32
 		",\"reason\":\"%s\"",
 		app_name ? app_name : "piranesi-sdr", res->seq, sdr_mode_name(res->mode),
