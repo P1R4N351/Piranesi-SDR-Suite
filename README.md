@@ -1,5 +1,16 @@
 # Piranesi-SDR-Suite
 
+## v15.0.1 patch
+
+This patch validates NoOTDOA decoder inputs, respects the scan deadline, and handles failed retunes safely. The release includes the two suite images used in the following on-device checks. [Firmware and SHA-256 checksums](https://github.com/P1R4N351/Piranesi-SDR-Suite/releases/tag/v15.0.1)
+
+| Board | OTDOA run | Automatic return and reconnect |
+|---|---|---|
+| SenseCAP Watcher | Seq 48 completed in 27.903 s with 164 captures. The full SD record reported `reason=done`. | Returned to the Watcher app and reconnected to its bridge. The circuit breaker stayed clear. |
+| M5StickS3 | Seq 1501001 completed in 57.051 s with 344 captures. The return app read the matching NVS result. | Returned to the temporary dual-OTA bench app and renewed its WPA2 connection with a second DHCP exchange. The original factory-only Bruce image was restored and verified byte for byte after the test. |
+
+The captures and footprint figures below describe the v15.0.0 release.
+
 Receive-only dual-OTA ESP32-S3 SDR suite combining **seventeen complete modemless RF pipelines** plus a **canary-gated FAT32 microSD App Vault (`/sdcard/piranesi/apps/`) and lossless RF science data recorder (`/sdcard/piranesi/sdr/`)** — featuring **`NoOTDOA v1.0.0`** (receive-only LTE cross-band timing and co-channel SIC on ESP32-S3), **`NoUMTS v1.0.0`** (the first bare `$5` ESP32-S3 **3GPP TS 25.211/25.212/25.213 3G UMTS / WCDMA `3.84 Mcps` CDMA** receiver — completing all four cellular generations **`2G GSM + 3G UMTS + 4G LTE + NB-IoT + 5G NR`** on one Wi-Fi MCU, **64 days before Canada's March 1, 2027 3G shutdown**, `16.5 KiB`, `0 B` `.bss`, live dual-site `1947.5 MHz` `UARFCN 9737` locks: Home `PSC=476 +16.3 dB`, Workshop `seq=45 PSC=370 +13.2 dB`), **`NoWiFi6 v1.0.0`** (`11.4 KiB`, `0 B` `.bss`, `4/4` live `802.11ax` `HE-SU` incl. `1024-QAM MCS=11`, `0/366` workshop false HE), **`NoNBIoT v1.0.0`** (`15.5 KiB`, `0 B` `.bss`), **`NoGSM v1.0.0`** (`11.5 KiB`, `0 B` `.bss`), **`NoBTClassic v1.0.0`** (`8.3 KiB`, `0 B` `.bss`), **`NoDECT v1.1.0`** (`4.9 KiB`, `0 B` `.bss`), **`NoPresence v1.0.0`**, **`NoAperture` (`NoRadar v1.2.1`)**, **`NoBLE v1.0`**, **`NoChronos v1.1`**, **`No802154 v1.0`**, and an **`810 MHz` live spectrum analyzer (`1842–2651 MHz`)** — in **`619.4 KiB`** (`634,256 B`) with automatic OTA slot return, hard watchdog timer, and interactive USB/UART CLI.
 
 > See **[SHOWCASE.md](SHOWCASE.md)** for full live hardware measurements across **`804/804` cumulative live `80 MS/s` spans (`100.0%`: `454` Watcher + `350` M5StickS3)**, **`48/48` Watcher dual-OTA auto-returns** (`0` CB trips on `v6–v15`), 15 publication-grade 300-DPI figures, live `NoOTDOA v1.0` (`fig15`), live `NoUMTS v1.0` (`fig14`), live `NoWiFi6 v1.0` (`fig13`), live `NoNBIoT v1.0` (`fig12`), live `NoGSM v1.0` (`fig11`), live `NoBTClassic v1.0` (`fig10`), live `NoDECT v1.1` (`fig9`), live `NoPresence` + empty-room control (`fig8`), live `NoAperture` `dual_lock=1` (`seq=35`), live `NoBLE` (`53` CRC-24 1M), SD App Vault & Delta #27 canary rejection proof, and honest nulls.
