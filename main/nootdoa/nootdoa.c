@@ -3,6 +3,7 @@
  * OTDOA/RSTD positioning & 4-pass co-channel SIC engine.
  * Zero malloc, 0 B .bss, NASA Power-of-Ten compliant (<= 60 lines/fn). */
 #include "nootdoa.h"
+#include <float.h>
 #include <math.h>
 #include <stdlib.h>
 #include <string.h>
@@ -37,7 +38,7 @@ static inline int pss_bin(int k, int nfft)
 
 void nootdoa_fft_radix2(float *buf, int n, int dir)
 {
-	if (!buf || n < 2 || n > 1024) return;
+	if (!buf || n < 2 || n > 1024 || (n & (n - 1)) != 0) return;
 	for (int i = 1, j = 0; i < n; i++) {
 		int bit = n >> 1;
 		for (; (j & bit) != 0; bit >>= 1) j ^= bit;
@@ -159,13 +160,13 @@ static int decimate_15m_to_1m92(nootdoa_ws_t *ws, int n_15m)
 int nootdoa_resample_16m_to_15m(nootdoa_ws_t *ws, const uint32_t *words,
 				int n_words, float f_off_hz, float *dbfs_out)
 {
-	if (!ws || !words || n_words < 2048) return 0;
+	if (!ws || !words || n_words < 2048 || !isfinite(f_off_hz)) return 0;
 	float mi = 0.0f, mq = 0.0f;
 	for (int k = 0; k < n_words; k++) { mi += rx_i(words[k]); mq += rx_q(words[k]); }
 	mi /= (float)n_words; mq /= (float)n_words;
 	const int out_max = (int)(((int64_t)(n_words - 2) * 24LL) / 25LL);
 	const int n_out = (out_max < (int)NOOTDOA_MAX_15M) ? out_max : (int)NOOTDOA_MAX_15M;
-	const float wstep = -NOOTDOA_TWO_PI * f_off_hz / NOOTDOA_FS_16M;
+	const float wstep = -NOOTDOA_TWO_PI * (f_off_hz / NOOTDOA_FS_16M);
 	const float dc = cosf(wstep), ds = sinf(wstep);
 	float pwr = 0.0f, pr = 1.0f, pi = 0.0f;
 	int cur = 0;
@@ -803,9 +804,11 @@ int nootdoa_scan_15m(nootdoa_ws_t *ws, int n_15m, uint32_t rf_khz,
 		     uint32_t earfcn, float cfo_hint_hz,
 		     nootdoa_scan_out_t *out)
 {
-	if (!ws || !out || n_15m < 4096) return -1;
+	if (!out) return -1;
 	out->rf_khz = rf_khz;
 	out->n_cells = 0u;
+	if (!ws || n_15m < 4096 || n_15m > (int)NOOTDOA_MAX_15M ||
+	    !isfinite(cfo_hint_hz) || fabsf(cfo_hint_hz) > NOOTDOA_FS_1M92 / 2.0f) return -1;
 	uint16_t found_pci[NOOTDOA_MAX_COCH] = { 0 };
 	int n_192 = decimate_15m_to_1m92(ws, n_15m);
 	for (uint8_t pass = 0u; pass < NOOTDOA_MAX_COCH; pass++) {
@@ -840,8 +843,9 @@ int nootdoa_scan_16m(nootdoa_ws_t *ws, const uint32_t *words, int n_words,
 		     uint32_t rf_khz, uint32_t earfcn, float f_off_hz,
 		     float cfo_hint_hz, nootdoa_scan_out_t *out)
 {
-	if (!ws || !words || !out) return -1;
+	if (!out) return -1;
 	memset(out, 0, sizeof(*out));
+	if (!ws || !words) return -1;
 	float dbfs = -96.0f;
 	const int n_15m = nootdoa_resample_16m_to_15m(ws, words, n_words, f_off_hz, &dbfs);
 	out->rf_khz = rf_khz;
@@ -857,17 +861,21 @@ nootdoa_xband_res_t nootdoa_xband_rstd(uint64_t t0_a1, float toa_a1_ns,
 {
 	nootdoa_xband_res_t r;
 	memset(&r, 0, sizeof(r));
-	if (cpu_mhz <= 1.0 || t0_a2 <= t0_a1 || t0_b <= t0_a1 || t0_b >= t0_a2) return r;
-	const double scale = (1e9 / (cpu_mhz * 1e6)) * (1.0 - (double)xtal_ppb * 1e-9);
+	if (!isfinite(cpu_mhz) || cpu_mhz <= 1.0 || !isfinite(xtal_ppb) || xtal_ppb >= 1e9f ||
+	    !isfinite(toa_a1_ns) || !isfinite(toa_b_ns) || !isfinite(toa_a2_ns) ||
+	    t0_a2 <= t0_a1 || t0_b <= t0_a1 || t0_b >= t0_a2) return r;
+	const double scale = (1000.0 / cpu_mhz) * (1.0 - (double)xtal_ppb * 1e-9);
+	const double elapsed_b = (double)(t0_b - t0_a1);
+	const double elapsed_a2 = (double)(t0_a2 - t0_a1);
+	const double span_ns = elapsed_a2 * scale;
+	if (span_ns <= 0.0 || span_ns * 1e-6 > FLT_MAX) return r;
 	const double ta1 = (double)toa_a1_ns;
-	const double tb = (double)(int64_t)(t0_b - t0_a1) * scale + (double)toa_b_ns;
-	const double ta2 = (double)(int64_t)(t0_a2 - t0_a1) * scale + (double)toa_a2_ns;
+	const double tb = elapsed_b * scale + (double)toa_b_ns;
+	const double ta2 = span_ns + (double)toa_a2_ns;
 	if (ta2 <= ta1) return r;
-	const double span_ns = (double)(int64_t)(t0_a2 - t0_a1) * scale;
-	const double n_hf = floor(((ta2 - ta1) / 5000000.0) + 0.5);
-	const double clos = (ta2 - ta1) - n_hf * 5000000.0;
+	const double clos = (ta2 - ta1) - floor(((ta2 - ta1) / 5000000.0) + 0.5) * 5000000.0;
 	/* Crystal drift scales with elapsed capture time (t0_b - t0_a1) / (t0_a2 - t0_a1). */
-	const double frac = (double)(int64_t)(t0_b - t0_a1) / (double)(int64_t)(t0_a2 - t0_a1);
+	const double frac = elapsed_b / elapsed_a2;
 	/* Interpolate ONLY the residual clock drift `clos`, never `n_hf * 5 ms`! */
 	const double ta_interp = ta1 + frac * clos;
 	double dt = fmod(tb - ta_interp, 5000000.0);
@@ -883,9 +891,10 @@ nootdoa_xband_res_t nootdoa_xband_rstd(uint64_t t0_a1, float toa_a1_ns,
 
 uint32_t nootdoa_freq_to_earfcn(uint32_t rf_khz)
 {
-	if (rf_khz >= 1930000u && rf_khz <= 1990000u) return 600u + (rf_khz - 1930000u) / 100u;
-	if (rf_khz >= 2110000u && rf_khz <= 2200000u) return 66436u + (rf_khz - 2110000u) / 100u;
-	if (rf_khz >= 2496000u && rf_khz <= 2690000u) return 39650u + (rf_khz - 2496000u) / 100u;
-	if (rf_khz >= 1805000u && rf_khz <= 1880000u) return 1200u + (rf_khz - 1805000u) / 100u;
+	if (rf_khz % 100u != 0u) return 0u;
+	if (rf_khz >= 1930000u && rf_khz < 1990000u) return 600u + (rf_khz - 1930000u) / 100u;
+	if (rf_khz >= 2110000u && rf_khz < 2200000u) return 66436u + (rf_khz - 2110000u) / 100u;
+	if (rf_khz >= 2496000u && rf_khz < 2690000u) return 39650u + (rf_khz - 2496000u) / 100u;
+	if (rf_khz >= 1805000u && rf_khz < 1880000u) return 1200u + (rf_khz - 1805000u) / 100u;
 	return 0u;
 }

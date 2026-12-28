@@ -92,21 +92,25 @@ typedef struct {
 } nootdoa_ws_t;
 
 void nootdoa_init(nootdoa_ws_t *ws);
+/* In-place FFT of n interleaved complex samples. Unsupported sizes leave buf unchanged. */
 void nootdoa_fft_radix2(float *buf, int n, int dir);
 void nootdoa_gold_init(uint32_t c_init, uint32_t *x1_out, uint32_t *x2_out);
 uint8_t nootdoa_gold_bit(uint32_t *x1, uint32_t *x2);
 int nootdoa_resample_16m_to_15m(nootdoa_ws_t *ws, const uint32_t *words,
 				int n_words, float f_off_hz, float *dbfs_out);
+/* Scans return the cell count or -1 for invalid input. The 15M scan modifies ws->iq15. */
 int nootdoa_scan_15m(nootdoa_ws_t *ws, int n_15m, uint32_t rf_khz,
 		     uint32_t earfcn, float cfo_hint_hz,
 		     nootdoa_scan_out_t *out);
 int nootdoa_scan_16m(nootdoa_ws_t *ws, const uint32_t *words, int n_words,
 		     uint32_t rf_khz, uint32_t earfcn, float f_off_hz,
 		     float cfo_hint_hz, nootdoa_scan_out_t *out);
+/* Uses 5 ms PSS half-frame phase. range_diff_m is a propagation-equivalent scale. */
 nootdoa_xband_res_t nootdoa_xband_rstd(uint64_t t0_a1, float toa_a1_ns,
 				       uint64_t t0_b, float toa_b_ns,
 				       uint64_t t0_a2, float toa_a2_ns,
 				       double cpu_mhz, float xtal_ppb);
+/* Scan-plan bands 2, 3, 41, 66. Returns zero outside their 100 kHz raster. */
 uint32_t nootdoa_freq_to_earfcn(uint32_t rf_khz);
 
 static inline float nootdoa_sf_toa_ns(const nootdoa_cell_t *c)

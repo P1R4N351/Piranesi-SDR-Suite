@@ -1,8 +1,8 @@
 # Piranesi-SDR-Suite v15.0.0 — Community Showcase
 
-**Seventeen complete receive-only physical-layer SDR stacks plus a canary-gated microSD App Vault and lossless RF data recorder — adding `NoOTDOA v1.0.0` (bare `$5` ESP32-S3 3GPP TS 36.211 §6.10.4 / TS 36.214 cellular `OTDOA`/`RSTD` positioning & 4-pass co-channel `SIC` engine — `14.3 KiB`, `0 B` `.bss`, `8/8` host tests, `4/4` Workshop triangle closures `2.9–12.4 ns` / `0.87–3.72 m`, Home closure `26.2 ns` / `7.85 m`, `0/14` B3 controls at both sites), alongside `NoUMTS v1.0.0`, `NoWiFi6 v1.0.0`, `NoNBIoT v1.0.0`, `NoGSM v1.0.0`, `NoBTClassic v1.0.0`, `NoDECT v1.1.0`, `NoPresence v1.0`, `NoAperture` (`NoRadar v1.2.1`), `NoBLE v1.0`, `No802154 v1.0`, `NoChronos v1.1`, NVS-disciplined 5G NR SSB/MIB+SIB1, and an `810 MHz` live RF spectrum analyzer — running on bare ESP32-S3 silicon with zero external radio hardware, in `619.4 KiB` (`634,256 B`).**
+**Seventeen complete receive-only physical-layer SDR stacks plus a canary-gated microSD App Vault and lossless RF data recorder — adding `NoOTDOA v1.0.0` for cross-band LTE timing and co-channel SIC, alongside `NoUMTS v1.0.0`, `NoWiFi6 v1.0.0`, `NoNBIoT v1.0.0`, `NoGSM v1.0.0`, `NoBTClassic v1.0.0`, `NoDECT v1.1.0`, `NoPresence v1.0`, `NoAperture` (`NoRadar v1.2.1`), `NoBLE v1.0`, `No802154 v1.0`, `NoChronos v1.1`, NVS-disciplined 5G NR SSB/MIB+SIB1, and an `810 MHz` live RF spectrum analyzer — running on bare ESP32-S3 silicon with zero external radio hardware, in `619.4 KiB` (`634,256 B`).**
 
-![NoOTDOA v1.0 Bare ESP32-S3 Cross-Band LTE OTDOA/RSTD & 4-Pass Co-Channel SIC (v15.0.0)](docs/figures/fig15_nootdoa_sic_rstd_live.png)
+![Cross-band LTE timing and SIC measured on ESP32-S3](docs/figures/fig15_nootdoa_sic_rstd_live.png)
 
 ---
 
@@ -10,23 +10,20 @@
 
 Across both bare ESP32-S3 platforms (Seeed SenseCAP Watcher and M5StickS3, zero external LNA/SDR/dongle): **`804 / 804` cumulative live `80 MS/s` (`320 MB/s`) 3-bank gapless DMA spans succeeded (`100.0%`: `454/454` Watcher + `350/350` M5StickS3)**, and **`48 / 48` Watcher dual-OTA sweeps returned automatically** (**`47` clean completions**, **`1` pre-fix `v5 seq=26` CB catch**, **`0` CB trips on `v6–v15`**).
 
-### 0-otdoa. `NoOTDOA v1.0.0` — Cross-Band LTE `OTDOA`/`RSTD` & 4-Pass Co-Channel `SIC` on Bare ESP32-S3
-A receive-only 3GPP TS 36.211 §6.10.4 / TS 36.214 cellular `OTDOA`/`RSTD` & 4-pass co-channel `SIC` engine ([`P1R4N351/NoOTDOA v1.0.0`](https://github.com/P1R4N351/NoOTDOA), **`14,631 B` `.text+.rodata`, `0 B` `.bss`, zero `malloc`, `<= 60` lines/fn, zero unbounded `while` loops**). Uses orthogonal CRS-guided `H_crs_62` subtraction (preserving co-channel neighbors sharing the same `N_ID_2`), a Hamming-50 25-PRB CRS IFFT (`10.85 ns/bin` = `3.25 m/bin`), `TS 36.211 §6.10.4` PRS correlation, and `A -> B -> A` ping-pong `sp.t0` cross-band `RSTD` brackets with drift-only clock closure. Public PHY timing/positioning metrics only; zero `MCC/MNC/TAC/CellID/IMSI/TMSI/RNTI` or geographic coordinates.
+### NoOTDOA v1.0.0 — Cross-band LTE timing and SIC on ESP32-S3
 
-- **Workshop (`SenseCAP Watcher`, `seq=47`, `62.9 s`, `2,640 B` SD, `cb_tripped=false`, SHA-256 `9dd3bb37...22a1`):**
-  - 5 live carriers locked matching prior ground truth: `2132.5 MHz` (`PCI=94`, FDD, `28.1 dB`, `SIC=39.0 dB`), `1937.5 MHz` (`PCI=415`, FDD, `27.0 dB`, `SIC=24.2 dB`), `2605.0 MHz` (`PCI=415`, TDD, `28.0 dB`, `SIC=42.4 dB`), `2162.5 MHz` (`PCI=94`, FDD, `26.7 dB`, `SIC=29.6 dB`), and newly detected `2120.0 MHz` (`PCI=415`, FDD, `23.0 dB`, `SIC=35.2 dB`).
-  - Band 3 DCS-1800 negative control: **`0/14`** false cells (`ctrl_mr=0.0`).
-  - Same-sector zero-baseline cross-band `RSTD`: `2132.5 -> 2162.5` (`PCI 94 -> 94`): **`-4.0 ± 7.1 ns`**; `1937.5 -> 2605.0` (`PCI 415 -> 415`, FDD↔TDD across `667.5 MHz`): **`-16.1 ± 1.0 ns`**.
-  - **`4/4` `RTD`-invariant triangle closures:** `+2.9 ns` (`0.87 m`), `-5.0 ns` (`-1.50 m`), `-12.4 ns` (`-3.72 m`), `-4.5 ns` (`-1.35 m`).
-- **Home (`M5StickS3`, Bruce restored & verified post-test):**
-  - 3 live carriers locked: `1937.5 MHz` (`PCI=156`, FDD, `28.6 dB`, `SIC=42.9 dB`), `2120.0 MHz` (`PCI=156`, FDD, `28.2 dB`, `SIC=20.4 dB`), `2162.5 MHz` (`PCI=193`, FDD, `19.7 dB`, `SIC=16.7 dB`, `tau=86.2 ns`).
-  - Band 3 negative control: **`0/14`** false cells (`ctrl_mr=0.0`).
-  - Same-sector `2120.0 -> 1937.5` (`PCI 156 -> 156`): **`+23.7 ± 1.6 ns`** (`+7.1 m`). Triangle closure (`2120 -> 1937.5 -> 2162.5`): **`26.2 ns`** (`7.85 m`).
-- **Scientific disclosures & `ta_interp` fix ablation:**
-  - `c · RSTD = (d_B - d_A) + c · RTD_{B,A}`: without 3GPP LPP (`TS 36.355`) E-SMLC timing assistance, inter-eNodeB `RSTD` includes unknown inter-site/inter-operator `RTD` (Home `PCI 156 -> 193` reports `-7,993.1 ns` despite `11.2 dB` weaker `RSRP` and higher `tau_rms`). Only same-sector zero-baseline pairs and `RTD`-invariant triangle closures isolate instrument accuracy.
-  - 25-PRB (`4.5 MHz`) Hamming-50 `tau_rms` floor is `~67 ns` (excess spread for `PCI=193` at `86.2 ns` is `~54 ns`).
-  - Serving-cell SIC (`16.7–53.0 dB`, `0` ghosts), multi-band locks, `0/14` B3 controls, clock closures, and triangle closures are live-verified. Multi-cell co-channel neighbor unmasking (`sic_unmasked=0`), NLOS leading-edge recovery (`TEST 4`), and `PRS` detection (`prs_detected=0`; `0.15–3.75%` hit probability per `2.88 ms` span) are host-synthetic verified only.
-  - Pre-fix `seq=46` interpolated `frac * (n_hf * 5 ms + clos)`, injecting `±1.47–2.50 ms` errors on odd `n_hf` brackets; fixing to `frac * clos` collapsed Workshop closure from `1.36 ms` to **`2.9 ns`**. Final live captures ran the `ta_interp`-fixed `v15.0.0` binary; subsequent P10 loop-bound / split / even-`N` median polish is included in the published `v15.0.0` release assets.
+NoOTDOA estimates downlink synchronization timing and uses cell-specific reference signals (CRS) for co-channel interference cancellation. It estimates cross-band timing from successive `A → B → A` captures. The 10.85 ns CIR bin spacing describes the numerical grid. Independent timing calibration is required to establish accuracy. [NoOTDOA source](https://github.com/P1R4N351/NoOTDOA)
+
+| Field capture | Carrier locks | Same-PCI timing residual | Band 3 locks | Triangle closure residuals |
+|---|---:|---|---:|---|
+| Workshop, Watcher seq 47 | 5 | 2132.5 → 2162.5 MHz (PCI 94), −4.0 ± 7.1 ns (3 trials). 1937.5 → 2605.0 MHz (PCI 415), −16.1 ± 1.0 ns (2 trials). | 0/14 | +2.9, −5.0, −12.4, −4.5 ns |
+| Home, M5StickS3 | 3 | 2120.0 → 1937.5 MHz (PCI 156), +23.7 ± 1.6 ns (3 trials). | 0/14 | +26.2 ns |
+
+The field binaries used the upper middle sample for even trial counts. The published v15.0.0 binaries average the two middle values. The `±` values are sample standard deviations across brackets. The two field runs at Workshop, seq 46 and 47, used different firmware and captures. Their timing residuals are observational evidence. Host test 7 checks the drift interpolation with controlled input. [Capture data and binary provenance](data/nootdoa_live.json)
+
+The telemetry label `rstd` means a synchronization-derived timing difference modulo the 5 ms PSS period. TS 36.214 §5.1.12 defines RSTD through nearest subframe starts. The suite preserves its historical output convention. The `dm` field multiplies the timing difference by the speed of light. Unknown transmitter timing, propagation, and receiver delay all affect it. Matching PCIs leave site identity and transmitter timing unverified. Triangle closure checks internal consistency and cancels stable per-carrier offsets. [3GPP TS 36.214 §5.1.12](https://www.etsi.org/deliver/etsi_ts/136200_136299/136214/18.00.00_60/ts_136214v180000p.pdf#page=13)
+
+Serving-cell cancellation and carrier locks were measured over the air. The field captures recorded zero hidden co-channel neighbors recovered by SIC and zero PRS hits. Hidden-neighbor recovery, NLOS leading-edge recovery, and PRS detection were demonstrated with synthetic fixtures. The measured CRS delay profiles can be compared with the Hamming-50 impulse model as a reference for this estimator.
 
 ### 0-umts. `NoUMTS v1.0.0` — Live Dual-Site 3G UMTS / WCDMA (`1947.5 MHz`) on Bare ESP32-S3
 A receive-only 3GPP TS 25.211 / 25.212 / 25.213 V18.0.0 `3.84 Mcps` FDD WCDMA receiver ([`P1R4N351/NoUMTS v1.0.0`](https://github.com/P1R4N351/NoUMTS), **`16,885 B` `.text+.rodata`, `0 B` `.bss`, zero `malloc`, `<= 60` lines/fn**) using the official ETSI V18.0.0 `64×15` SSC Table 4 (`960/960` unique at `W=3`), GF(2) Gold LFSR jump, exact TS 25.211 Fig 14 Antenna-2 CPICH orthogonal pattern with STTD-invariant CFO + closed-form `(h1, h2)` separation, exact `0x11Du/0x1AFu` `K=9` Viterbi + reverse-order `CRC-16`, and Alamouti STTD P-CCPCH combining with cross-slot CFO phase derotation. Public PHY sync/pilot/timing only; zero `MCC`, `MNC`, `LAC`, `RAC`, `CellID`, `IMSI`, `TMSI`, voice, or SMS.
@@ -285,7 +282,7 @@ python3 scripts/plot_showcase.py
 - [`data/watcher_rooftop_census_chronos.json`](data/watcher_rooftop_census_chronos.json) — `seq=15..18` RF linearity ablation, `seq=24` vs `seq=27` 5-MHz ablation, and 11-point `NoChronos` metrology.
 - [`data/watcher_noradar_bistatic.json`](data/watcher_noradar_bistatic.json) — Delta #27 host MTI verification, live `seq=19` & `seq=30` `40 MS/s` 48-tap PDPs, MIMO, and `16×16` Range-Doppler crops.
 - [`data/watcher_no802154_wideband.json`](data/watcher_no802154_wideband.json) — `No802154 v1.0.0` host tests, `seq=26` pre-fix seam-overflow forensics, and live `720`-dwell `Ch 11..26` survey.
-- [`data/nootdoa_live.json`](data/nootdoa_live.json) — `NoOTDOA v1.0.0` DSP footprint (`14,631 B / 0 B .bss`), `8/8` host tests, `ta_interp` pre-fix vs final ablation (`seq=46` vs `seq=47`, Home), full dual-site telemetry, triangle closures (`2.9–12.4 ns` Workshop, `26.2 ns` Home), live-vs-synthetic matrix, and physical disclosures.
+- [`data/nootdoa_live.json`](data/nootdoa_live.json) — `NoOTDOA v1.0.0` v15.0.0 release verification, separate pre-fix and post-fix field captures, full dual-site telemetry, and triangle closure residuals.
 - [`data/watcher_campaign_log.json`](data/watcher_campaign_log.json) — all `48` dual-OTA auto-returns (`47` clean sweeps + `1` historical CB catch), 4 `v15.0.0` binary SHA-256s, and 17-stack ELF object breakdown (`211,800 B` DSP, `131 B` `.bss`).
 - Prebuilt binaries and `SHA256SUMS.txt` are attached to the [`v15.0.0` GitHub Release](https://github.com/P1R4N351/Piranesi-SDR-Suite/releases/tag/v15.0.0).
 

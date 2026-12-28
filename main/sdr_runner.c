@@ -3937,18 +3937,22 @@ static int otdoa_cap_one(uint32_t *dst, uint64_t at_cyc, uint32_t wait_us, uint6
 static int otdoa_cap_pair(uint32_t rf_khz, int gain, uint32_t *b0, uint32_t *b1,
 			  uint64_t *t0_a, uint64_t *t0_b, int *n0, int *n1, float *lo_off)
 {
+	*t0_a = 0ULL; *t0_b = 0ULL;
+	*n0 = 0; *n1 = 0;
+	if (lo_off) *lo_off = 0.0f;
 	const int trc = esp_sdr_set_freq_khz(rf_khz);
 	if (trc != 0 && trc != -ERANGE) return 0;
 	(void)esp_sdr_rx_set_gain(gain);
 	(void)esp_sdr_rx_set_lpf(ESP_SDR_RX_LPF_AUTO);
 	vTaskDelay(pdMS_TO_TICKS(2));
 	if (lo_off) *lo_off = -(float)esp_sdr_get_lo_residual_hz();
-	*t0_a = 0ULL; *t0_b = 0ULL;
 	*n0 = otdoa_cap_one(b0, 0ULL, 0u, t0_a);
 	if (*n0 <= 0) return 0;
-	const uint64_t target = *t0_a + 1800000ULL; /* +7.5 ms = +2.5 ms mod 5.0 ms */
-	const int64_t lead_us = (int64_t)(target - sdr_cycles64()) / 240LL - 1000LL;
-	if (lead_us > 0) sdr_sleep_us((uint32_t)lead_us);
+	const uint64_t cpu_mhz = CONFIG_ESP_DEFAULT_CPU_FREQ_MHZ;
+	const uint64_t target = *t0_a + 7500u * cpu_mhz; /* +2.5 ms mod 5.0 ms */
+	const uint64_t now = sdr_cycles64();
+	const uint64_t lead_us = (target > now) ? (target - now) / cpu_mhz : 0u;
+	if (lead_us > 1000u) sdr_sleep_us((uint32_t)(lead_us - 1000u));
 	*n1 = otdoa_cap_one(b1, target, 4000u, t0_b);
 	return (*n0 > 0 ? 1 : 0) + (*n1 > 0 ? 1 : 0);
 }
@@ -3990,7 +3994,7 @@ static void otdoa_record_cell(nootdoa_run_result_t *o, const nootdoa_cell_t *c)
 }
 
 static void otdoa_scan_carrier(nootdoa_ws_t *ws, uint32_t *b0, uint32_t *b1,
-			       uint32_t rf_khz, int gain, bool is_ctrl,
+			       uint32_t rf_khz, int gain, bool is_ctrl, int64_t stop_us,
 			       nootdoa_run_result_t *o)
 {
 	uint64_t t0 = 0ULL, t1 = 0ULL;
@@ -4001,7 +4005,7 @@ static void otdoa_scan_carrier(nootdoa_ws_t *ws, uint32_t *b0, uint32_t *b1,
 	const float cfo_hint = (esp_sdr_get_freq_corr_ppb() != 0) ? 12.0f : 0.0f;
 	uint32_t *bufs[2] = { b0, b1 };
 	const int ns[2] = { n0, n1 };
-	for (int s = 0; s < 2; s++) {
+	for (int s = 0; s < 2 && !time_expired(stop_us); s++) {
 		if (ns[s] <= 0) continue;
 		nootdoa_scan_out_t so;
 		const int nf = nootdoa_scan_16m(ws, bufs[s], ns[s], rf_khz, 0u, lo_off, cfo_hint, &so);
@@ -4055,13 +4059,14 @@ static uint8_t otdoa_pick_anchors(const nootdoa_run_result_t *o, const int band_
 
 static bool otdoa_find_pci_leg(nootdoa_ws_t *ws, uint32_t *b0, int n0, uint64_t t0,
 			       uint32_t *b1, int n1, uint64_t t1, uint32_t rf_khz,
-			       float lo_off, uint16_t pci, uint64_t *t_out, float *sf_toa_out)
+			       float lo_off, uint16_t pci, int64_t stop_us,
+			       uint64_t *t_out, float *sf_toa_out)
 {
 	const float cfo_hint = (esp_sdr_get_freq_corr_ppb() != 0) ? 12.0f : 0.0f;
 	uint32_t *bufs[2] = { b0, b1 };
 	const int ns[2] = { n0, n1 };
 	const uint64_t ts[2] = { t0, t1 };
-	for (int s = 0; s < 2; s++) {
+	for (int s = 0; s < 2 && !time_expired(stop_us); s++) {
 		if (ns[s] <= 0) continue;
 		nootdoa_scan_out_t so;
 		if (nootdoa_scan_16m(ws, bufs[s], ns[s], rf_khz, 0u, lo_off, cfo_hint, &so) <= 0) continue;
@@ -4145,19 +4150,25 @@ static bool otdoa_run_pair(nootdoa_ws_t *ws, uint32_t *sp6[6], const nootdoa_cel
 		int na1[2] = { 0 }, nb[2] = { 0 }, na2[2] = { 0 };
 		float loa1 = 0.0f, lob = 0.0f, loa2 = 0.0f;
 		const int c1 = otdoa_cap_pair(ca->rf_khz, ga, sp6[0], sp6[1], &ta1[0], &ta1[1], &na1[0], &na1[1], &loa1);
+		o->caps_16m = (uint16_t)(o->caps_16m + (uint16_t)c1);
+		if (!c1 || time_expired(stop_us)) continue;
 		const int c2 = otdoa_cap_pair(cb->rf_khz, gb, sp6[2], sp6[3], &tb[0], &tb[1], &nb[0], &nb[1], &lob);
+		o->caps_16m = (uint16_t)(o->caps_16m + (uint16_t)c2);
+		if (!c2 || time_expired(stop_us)) continue;
 		const int c3 = otdoa_cap_pair(ca->rf_khz, ga, sp6[4], sp6[5], &ta2[0], &ta2[1], &na2[0], &na2[1], &loa2);
-		o->caps_16m = (uint16_t)(o->caps_16m + (uint16_t)(c1 + c2 + c3));
+		o->caps_16m = (uint16_t)(o->caps_16m + (uint16_t)c3);
+		if (!c3) continue;
 		uint64_t t_a1 = 0ULL, t_b = 0ULL, t_a2 = 0ULL;
 		float toa_a1 = 0.0f, toa_b = 0.0f, toa_a2 = 0.0f;
 		if (!otdoa_find_pci_leg(ws, sp6[0], na1[0], ta1[0], sp6[1], na1[1], ta1[1],
-					ca->rf_khz, loa1, ca->pci, &t_a1, &toa_a1)) continue;
+					ca->rf_khz, loa1, ca->pci, stop_us, &t_a1, &toa_a1)) continue;
 		if (!otdoa_find_pci_leg(ws, sp6[2], nb[0], tb[0], sp6[3], nb[1], tb[1],
-					cb->rf_khz, lob, cb->pci, &t_b, &toa_b)) continue;
+					cb->rf_khz, lob, cb->pci, stop_us, &t_b, &toa_b)) continue;
 		if (!otdoa_find_pci_leg(ws, sp6[4], na2[0], ta2[0], sp6[5], na2[1], ta2[1],
-					ca->rf_khz, loa2, ca->pci, &t_a2, &toa_a2)) continue;
+					ca->rf_khz, loa2, ca->pci, stop_us, &t_a2, &toa_a2)) continue;
 		const nootdoa_xband_res_t xr = nootdoa_xband_rstd(
-			t_a1, toa_a1, t_b, toa_b, t_a2, toa_a2, 240.0, (float)esp_sdr_get_freq_corr_ppb());
+			t_a1, toa_a1, t_b, toa_b, t_a2, toa_a2,
+			(double)CONFIG_ESP_DEFAULT_CPU_FREQ_MHZ, (float)esp_sdr_get_freq_corr_ppb());
 		if (xr.valid) {
 			rstds[nt] = xr.xband_rstd_ns;
 			closs[nt] = xr.closure_err_ns;
@@ -4171,10 +4182,10 @@ static bool otdoa_run_pair(nootdoa_ws_t *ws, uint32_t *sp6[6], const nootdoa_cel
 	return true;
 }
 
-static int otdoa_init_band_gains(uint16_t band_id, int band_g[3])
+static int otdoa_init_band_gains(uint16_t band_id, int band_g[3], int64_t stop_us)
 {
 	static const uint32_t mid[3] = { 2145u, 1960u, 2605u };
-	for (int i = 0; i < 3; i++) {
+	for (int i = 0; i < 3 && !time_expired(stop_us); i++) {
 		if (band_id == 66u && i != 0) { band_g[i] = 48; continue; }
 		if (band_id == 2u && i != 1) { band_g[i] = 48; continue; }
 		if (band_id == 41u && i != 2) { band_g[i] = 48; continue; }
@@ -4214,7 +4225,7 @@ static void otdoa_phase_a(nootdoa_ws_t *ws, uint32_t *b0, uint32_t *b1,
 			if (band_id == 2u && bi != 1) continue;
 			if (band_id == 41u && bi != 2) continue;
 			if (idx >= lens[bi]) continue;
-			otdoa_scan_carrier(ws, b0, b1, lists[bi][idx], band_g[bi], false, o);
+			otdoa_scan_carrier(ws, b0, b1, lists[bi][idx], band_g[bi], false, pA_end, o);
 			vTaskDelay(1);
 		}
 	}
@@ -4223,6 +4234,7 @@ static void otdoa_phase_a(nootdoa_ws_t *ws, uint32_t *b0, uint32_t *b1,
 static void otdoa_phase_b(nootdoa_ws_t *ws, uint32_t *b0, uint32_t *b1,
 			  const int band_g[3], int64_t pB_end, nootdoa_run_result_t *o)
 {
+	if (time_expired(pB_end)) return;
 	nootdoa_cell_t anc[4];
 	int ag[4] = { 48, 48, 48, 48 };
 	const uint8_t na = otdoa_pick_anchors(o, band_g, anc, ag);
@@ -4243,8 +4255,29 @@ static void otdoa_phase_b(nootdoa_ws_t *ws, uint32_t *b0, uint32_t *b1,
 	for (int k = 2; k < 6; k++) free(sp6[k]);
 }
 
+static void otdoa_run_band3_control(nootdoa_ws_t *ws, uint32_t *b0, uint32_t *b1,
+				    int64_t stop_us, nootdoa_run_result_t *o)
+{
+	if ((o->band_id != 0u && o->band_id != 3u) || time_expired(stop_us)) return;
+	int cg = lock_optimal_rx_gain(1860u, ESP_SDR_RX_LPF_AUTO, NULL);
+	if (cg < 40) cg = 40;
+	if (cg > 54) cg = 54;
+	if (o->band_id == 3u) o->gain = (int16_t)cg;
+	static const uint32_t b3_c[7] = { 1845000u, 1850000u, 1855000u, 1860000u, 1865000u, 1870000u, 1875000u };
+	for (int i = 0; i < 7 && !time_expired(stop_us); i++) {
+		otdoa_scan_carrier(ws, b0, b1, b3_c[i], cg, true, stop_us, o);
+		vTaskDelay(1);
+	}
+}
+
 void sdr_run_nootdoa(uint16_t band, int64_t deadline_us, sdr_run_result_t *res)
 {
+	/* Leave time to serialize results and return to the original OTA slot. */
+	if (deadline_us <= esp_timer_get_time() + 1000000LL) {
+		strncpy(res->reason, "otdoa_deadline", sizeof(res->reason) - 1);
+		return;
+	}
+	const int64_t stop = deadline_us - 1000000LL;
 	if (!sdr_radio_ensure_init()) {
 		strncpy(res->reason, "otdoa_init_fail", sizeof(res->reason) - 1);
 		return;
@@ -4267,28 +4300,16 @@ void sdr_run_nootdoa(uint16_t band, int64_t deadline_us, sdr_run_result_t *res)
 	o->max_crs_snr_db = -99.0f;
 
 	int band_g[3] = { 48, 48, 48 };
-	o->gain = (int16_t)otdoa_init_band_gains(o->band_id, band_g);
+	o->gain = (int16_t)otdoa_init_band_gains(o->band_id, band_g, stop);
 	const int64_t now = esp_timer_get_time();
-	const int64_t stop = (deadline_us > now + 1000000LL) ? (deadline_us - 1000000LL) : (now + 70000000LL);
-	const int64_t pA_end = (o->band_id == 3u) ? now : (now + ((stop - now) * 55LL) / 100LL);
-	const int64_t pB_end = (o->band_id == 3u) ? now : (now + ((stop - now) * 85LL) / 100LL);
-
-	if (o->band_id != 3u) {
+	if (o->band_id != 3u && now < stop) {
+		const int64_t pA_end = now + ((stop - now) * 55LL) / 100LL;
+		const int64_t pB_end = now + ((stop - now) * 85LL) / 100LL;
 		otdoa_phase_a(ws, b0, b1, o->band_id, band_g, pA_end, o);
 		otdoa_recount_cells(o);
 		otdoa_phase_b(ws, b0, b1, band_g, pB_end, o);
 	}
-	if (o->band_id == 0u || o->band_id == 3u) {
-		int cg = lock_optimal_rx_gain(1860u, ESP_SDR_RX_LPF_AUTO, NULL);
-		if (cg < 40) cg = 40;
-		if (cg > 54) cg = 54;
-		if (o->band_id == 3u) o->gain = (int16_t)cg;
-		static const uint32_t b3_c[7] = { 1845000u, 1850000u, 1855000u, 1860000u, 1865000u, 1870000u, 1875000u };
-		for (int i = 0; i < 7 && esp_timer_get_time() < stop; i++) {
-			otdoa_scan_carrier(ws, b0, b1, b3_c[i], cg, true, o);
-			vTaskDelay(1);
-		}
-	}
+	otdoa_run_band3_control(ws, b0, b1, stop, o);
 	(void)esp_sdr_rx_set_gain(ESP_SDR_RX_GAIN_AUTO);
 	(void)esp_sdr_rx_set_lpf(ESP_SDR_RX_LPF_AUTO);
 	free(b1); free(b0); free(ws);

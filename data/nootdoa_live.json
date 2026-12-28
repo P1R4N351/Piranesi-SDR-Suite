@@ -27,21 +27,21 @@
     }
   },
   "scientific_disclosures": {
-    "rstd_vs_geometry": "Physical relation is c * RSTD = (d_B - d_A) + c * RTD_{B,A}. Without 3GPP LPP (TS 36.355) E-SMLC RTD assistance data, inter-eNodeB RSTD includes unknown inter-site/inter-operator transmit timing offset. Example: Home PCI 156 -> 193 reports RSTD = -7,993.1 ns (-2,396.3 m) even though PCI=193 is 11.2 dB weaker (rsrp -6.7 vs +4.2 dB) with higher tau_rms (86.2 vs 67.8 ns), indicating RTD dominates that pair. Only same-sector zero-baseline pairs (e.g. +23.7 ns, -4.0 ns, -16.1 ns) and RTD-invariant triangle closures isolate pure instrument accuracy.",
+    "rstd_vs_geometry": "The recorded rstd is a synchronization-derived timing difference wrapped at the 5 ms PSS period. Measured timing includes transmit timing, propagation, and receiver contributions. A matching PCI leaves common transmitter and antenna timing unverified. Triangle closure measures consistency and cancels stable per-carrier offsets. Reported metre values equal the time residual times the speed of light. Independent calibration and ground truth are required to establish range or timing accuracy.",
     "hamming_tau_floor_ns": 67.0,
-    "hamming_tau_note": "25-PRB (4.5 MHz) Hamming-50 CRS window has an intrinsic impulse-response tau_rms floor near 67 ns. Measured excess multipath spread requires quadrature subtraction: sqrt(max(0, tau_meas^2 - 67.0^2)) (e.g. ~54 ns excess spread for Home PCI=193 at 86.2 ns).",
-    "prs_duty_cycle_note": "PRS (TS 36.211 s6.10.4) typically uses 160-1280 ms periodicity with 1-6 subframe occasions; a 2.88 ms span capture has 0.15-3.75% occasion hit probability even when enabled, consistent with prs_detected=0 (psnr 1.4-2.9 dB) on all live captures.",
+    "hamming_tau_note": "The 25-PRB Hamming-50 impulse model gives an approximately 67 ns reference for this estimator. Subtraction in quadrature assumes independent broadening and is approximate for the thresholded measured profile.",
+    "prs_duty_cycle_note": "The short capture spans may miss PRS occasions. The field runs recorded zero PRS hits (psnr 1.4–2.9 dB). The captures did not establish the broadcast PRS configuration or enablement.",
     "capture_binary_provenance": "Live final captures (M5StickS3 final & Watcher seq=47) ran the v15.0.0 binary with the verified ta_interp drift-only fix (Watcher SHA b52640276124d4245872629459f85eca45c4698a7ed5ff8fac8102d68914d713, M5StickS3 SHA 5c2666fa8e397849ff26c57f02c3f247dda35333b5bc57f53b38657860f974d2). Subsequent P10 polish (bounded wrap/resample/sort loops, split otdoa_summarize_pair <= 60 lines, true even-N median, post-Phase-A recount) is included in the published v15.0.0 release assets and verified by 8/8 host tests, P10 bad=0, CANARY_OK 4/4, and NO_TX_OK 4/4.",
-    "even_n_median_note": "Pre-polish otdoa_run_pair selected rstds[nt/2] rather than the mean of the two middle elements when nt was even; published v15.0.0 fixes this to 0.5*(rstds[nt/2-1]+rstds[nt/2]). On Workshop seq=47 pairs with nt in {2,4}, the bias is bounded by half the sample spread (~0.5-5 ns)."
+    "even_n_median_note": "The field binaries used the upper middle sample for even trial counts. Published v15.0.0 averages the two middle samples. This archive retains the original measurements. Recomputing medians requires the per-trial samples."
   },
   "live_vs_synthetic_matrix": {
     "live_verified_on_air": [
       "Multi-band LTE locks: Home 3-band (PCI=156/193), Workshop 5-carrier (PCI=94/415, including newly detected 2120.0 MHz PCI=415)",
-      "Serving-cell PSS/SSS SIC cancellation: 16.7-53.0 dB across 13 cell locks with 0 false ghost cells",
-      "Band 3 DCS-1800 negative controls: 0/14 false cells at both sites (ctrl_mr=0.0)",
+      "Serving-cell PSS/SSS SIC cancellation: 16.7-53.0 dB across 13 reported cell locks",
+      "Band 3 control scans: 0 locks in 14 captures at each site",
       "Single-carrier A->B->A clock closure: -1.3 to -59.5 ns over 45.3-54.1 ms brackets (seq=46 predicted -55.9 ns from 1,035 ppb crystal offset vs -58.1 ns measured)",
-      "Same-sector zero-baseline cross-band RSTD: +23.7 +/- 1.6 ns (Home PCI=156), -4.0 +/- 7.1 ns (Workshop PCI=94), -16.1 +/- 1.0 ns (Workshop PCI=415 FDD<->TDD across 667.5 MHz)",
-      "RTD-invariant cross-band triangle closures: 26.2 ns (7.85 m) Home; +2.9, -5.0, -12.4, -4.5 ns (0.87-3.72 m) Workshop"
+      "Same-PCI cross-band timing residuals: +23.7 +/- 1.6 ns (Home PCI=156), -4.0 +/- 7.1 ns (Workshop PCI=94), -16.1 +/- 1.0 ns (Workshop PCI=415 FDD<->TDD across 667.5 MHz)",
+      "Cross-band triangle closure residuals: 26.2 ns (7.85 m) Home; +2.9, -5.0, -12.4, -4.5 ns (0.87-3.72 m) Workshop"
     ],
     "host_synthetic_only": [
       "Multi-cell hidden co-channel neighbor unmasking (sic_unmasked=0 on all live indoor runs; verified in TEST 2 & TEST 3)",

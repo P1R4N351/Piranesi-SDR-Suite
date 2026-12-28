@@ -1977,7 +1977,8 @@ def plot_fig14_noumts(umts_doc: dict) -> None:
 def plot_fig15_nootdoa(otdoa_doc: dict) -> None:
     home = otdoa_doc["live_captures"]["home_all_final"]["otdoa"]
     wk47 = otdoa_doc["live_captures"]["workshop_seq47_final"]["telemetry"]["otdoa"]
-    wk46 = otdoa_doc["live_captures"]["workshop_seq46_prefix"]["telemetry"]["otdoa"]
+    b3_scans = home["ctrl_sc"] + wk47["ctrl_sc"]
+    b3_locks = home["ctrl_fc"] + wk47["ctrl_fc"]
     theo = np.array(otdoa_doc["theoretical_hamming50_pdp_db"], dtype=float)
 
     fig, (ax1, ax2, ax3) = plt.subplots(
@@ -1999,7 +2000,7 @@ def plot_fig15_nootdoa(otdoa_doc: dict) -> None:
         labels.append(f"W {c['f']/1000:.1f}\nPCI {c['pci']} {du}")
         snrs.append(c["snr"])
         sics.append(c["sic"])
-    labels.append("H+W B3\nCtrl (0/28)")
+    labels.append(f"H+W B3\nCtrl ({b3_locks}/{b3_scans})")
     snrs.append(0.0)
     sics.append(0.0)
 
@@ -2017,14 +2018,14 @@ def plot_fig15_nootdoa(otdoa_doc: dict) -> None:
             ax1.text(bar.get_x() + bar.get_width() / 2, v + 0.6, f"{v:.0f}", ha="center", va="bottom", fontsize=5.1, color=PINK, fontweight="bold")
     ax1.text(1.0, 46.8, "Home (M5StickS3)", ha="center", va="center", fontsize=6.0, color=MUTED, fontweight="bold")
     ax1.text(5.0, 46.8, "Workshop (Watcher seq=47)", ha="center", va="center", fontsize=6.0, color=MUTED, fontweight="bold")
-    ax1.text(0.015, 0.975, "0 ghost cells · 0/14 B3 false/site · Host-only: multi-cell SIC unmask, NLOS, PRS",
+    ax1.text(0.015, 0.975, f"B3 locks {b3_locks}/{b3_scans} · Synthetic: neighbor SIC, NLOS, PRS",
              transform=ax1.transAxes, ha="left", va="top", fontsize=4.95, color=TEAL,
              bbox=dict(boxstyle="round,pad=0.22", facecolor=BG, edgecolor=TEAL, alpha=0.92))
     ax1.set_xticks(x)
     ax1.set_xticklabels(labels, fontsize=5.0, rotation=24, ha="right")
     ax1.set_ylim(0, 58.5)
     ax1.set_ylabel("SNR / Cancellation (dB)")
-    ax1.set_title("A. Dual-Site Multi-Band Locks & SIC\n(16 MS/s Raw 10-bit IQ · 0 Ghosts)", fontsize=9.3, fontweight="bold", pad=10)
+    ax1.set_title("A. Dual-Site Multi-Band Locks & SIC\n(16 MS/s Raw 10-bit IQ)", fontsize=9.3, fontweight="bold", pad=10)
     ax1.grid(True, axis="y", alpha=0.55)
     ax1.legend(loc="upper right", frameon=True, facecolor=BG, edgecolor="#30363d", fontsize=5.5)
 
@@ -2035,71 +2036,69 @@ def plot_fig15_nootdoa(otdoa_doc: dict) -> None:
     w415_tdd = next(c for c in wk47["cells"] if c["tdd"] == 1)
     w94 = next(c for c in wk47["cells"] if c["f"] == 2132500)
 
-    ax2.plot(delays_ns, theo, "--", color=MUTED, lw=1.45, label="Hamming-50 impulse (~67 ns floor)")
+    ax2.plot(delays_ns, theo, "--", color=MUTED, lw=1.45, label="Hamming-50 impulse reference")
     ax2.plot(delays_ns, h156["pdp"], "-o", color=CYAN, ms=3.8, lw=1.4, label=f"H 1937.5 PCI 156 (tau={h156['tau']:.1f} ns)")
-    ax2.plot(delays_ns, h193["pdp"], "-^", color=AMBER, ms=4.2, lw=1.6, label=f"H 2162.5 PCI 193 (tau={h193['tau']:.1f} ns, ~54 ns excess)")
+    ax2.plot(delays_ns, h193["pdp"], "-^", color=AMBER, ms=4.2, lw=1.6, label=f"H 2162.5 PCI 193 (tau={h193['tau']:.1f} ns)")
     ax2.plot(delays_ns, w94["pdp"], "-s", color=GREEN, ms=3.5, lw=1.35, label=f"W 2132.5 PCI 94 (tau={w94['tau']:.1f} ns)")
     ax2.plot(delays_ns, w415_tdd["pdp"], "-d", color=PINK, ms=3.6, lw=1.35, label=f"W 2605.0 PCI 415 TDD (tau={w415_tdd['tau']:.1f} ns)")
     ax2.set_xlim(-12, 505)
     ax2.set_ylim(-44.0, 3.0)
-    ax2.set_xlabel("Relative Delay (ns, 10.85 ns/bin = 3.25 m/bin)")
+    ax2.set_xlabel("Relative Delay (ns, 10.85 ns CIR bin spacing)")
     ax2.set_ylabel("Normalized CRS Power (dB)")
-    ax2.set_title("B. 25-PRB (4.5 MHz) CRS Delay Profiles\n(Measured vs ~67 ns Hamming-50 Floor)", fontsize=9.3, fontweight="bold", pad=10)
+    ax2.set_title("B. 25-PRB (4.5 MHz) CRS Delay Profiles\n(Measured and Hamming-50 Reference)", fontsize=9.3, fontweight="bold", pad=10)
     ax2.grid(True, alpha=0.55)
     ax2.legend(loc="lower left", frameon=True, facecolor=BG, edgecolor="#30363d", fontsize=5.2)
 
-    # Panel C: Closure & RTD-invariant triangle closure (abs ns, log scale!)
-    c_labels = [
-        "W seq46\npre-fix\n(n_hf bug)",
-        "W 2132->\n1937->2605\n(FDD/TDD)",
-        "W 1937->\n2605->2162\n(3-band)",
-        "W 2132->\n1937->2162\n(B66/B2)",
-        "W 2132->\n2605->2162\n(B66/B41)",
-        "H 2120->\n1937->2162\n(156->193)",
-        "W 94->94\nzero-base\n|RSTD|",
-        "W 415 F/T\n667.5 MHz\n|RSTD|",
-        "H 156->156\n182.5 MHz\n|RSTD|",
-    ]
-    c_vals = [
-        1358253.8,
-        2.9,
-        4.5,
-        5.0,
-        12.4,
-        26.2,
-        4.0,
-        16.1,
-        23.7,
-    ]
-    c_cols = [CORAL, GREEN, GREEN, GREEN, TEAL, CYAN, PURPLE, PINK, "#60a5fa"]
+    # Panel C: archived triangle closures and same-PCI pair residuals.
+    closures = otdoa_doc["triangle_closures"]
+    pre_fix = closures["workshop_seq46_prefix"][0]
+    post_fix = closures["workshop_seq47_final"]
+    c_labels = ["W seq46\npre-fix"]
+    c_vals = [abs(pre_fix["closure_err_ns"])]
+    c_cols = [CORAL]
+    for site, triangles, color in [("W", post_fix, GREEN), ("H", closures["home_final"], CYAN)]:
+        for triangle in triangles:
+            a, b, c = (freq / 1000 for freq in triangle["triple_khz"])
+            c_labels.append(f"{site} {a:g}→\n{b:g}→{c:g}")
+            c_vals.append(abs(triangle["closure_err_ns"]))
+            c_cols.append(color)
+    pair_start = len(c_vals)
+    for site, capture, color in [("W", wk47, PURPLE), ("H", home, "#60a5fa")]:
+        for pair in capture["xband"]:
+            if pair["pa"] == pair["pb"]:
+                c_labels.append(f"{site} PCI {pair['pa']}\n{pair['fa'] / 1000:g}→{pair['fb'] / 1000:g}\n(n={pair['n']})")
+                c_vals.append(abs(pair["rstd"]))
+                c_cols.append(color)
     cx = np.arange(len(c_labels))
     bars = ax3.bar(cx, c_vals, width=0.66, color=c_cols, edgecolor=BG, lw=0.8)
     ax3.set_yscale("log")
     ax3.set_ylim(1.0, 6e6)
     ax3.axvline(0.5, color="#30363d", ls="--", lw=0.9)
-    ax3.axvline(5.5, color="#30363d", ls="--", lw=0.9)
+    ax3.axvline(pair_start - 0.5, color="#30363d", ls="--", lw=0.9)
     for bar, v in zip(bars, c_vals):
         lbl = f"{v/1e6:.2f}ms" if v >= 1e5 else f"{v:.1f}ns"
         ax3.text(bar.get_x() + bar.get_width() / 2, v * 1.28, lbl,
                  ha="center", va="bottom", fontsize=4.9, fontweight="bold", color=FG)
     ax3.text(0.98, 0.96,
-             "c·RSTD = Δd + c·RTD(B,A)\nInter-eNodeB RTD unknown w/o LPP\n(e.g. H 156->193: -7,993 ns).\nOnly same-sector & triangles\nisolate pure timing error.",
+             "Timing residuals include transmit offsets.\nMatching PCI leaves the site unverified.\nTriangles measure internal consistency.",
              transform=ax3.transAxes, ha="right", va="top", fontsize=5.0, color=AMBER,
              bbox=dict(boxstyle="round,pad=0.22", facecolor=BG, edgecolor=AMBER, alpha=0.92))
     ax3.set_xticks(cx)
     ax3.set_xticklabels(c_labels, fontsize=4.8)
-    ax3.set_ylabel("|Error| or |Zero-Baseline RSTD| (ns, log)")
-    ax3.set_title("C. Ping-Pong A→B→A & Triangle Closure\n(seq=46 Fix: 1.36 ms → 2.9 ns / 0.87 m)", fontsize=9.3, fontweight="bold", pad=10)
+    ax3.set_ylabel("Absolute Timing Residual (ns, log)")
+    ax3.set_title("C. Triangle Closures & Same-PCI Pairs\n(Separate Field Runs, Carrier Frequencies in MHz)", fontsize=9.3, fontweight="bold", pad=10)
     ax3.grid(True, axis="y", alpha=0.55)
 
     fig.suptitle(
-        "NoOTDOA v1.0.0: Bare ESP32-S3 Cross-Band LTE OTDOA/RSTD & 4-Pass Co-Channel SIC (v15.0.0)",
+        "NoOTDOA v1.0.0: Cross-Band LTE Timing & Co-Channel SIC on ESP32-S3",
         x=0.048, y=0.955, ha="left", fontsize=12.8, fontweight="bold", color=FG,
     )
+    workshop_residuals = [abs(triangle["closure_err_ns"]) for triangle in post_fix]
+    home_residual = abs(closures["home_final"][0]["closure_err_ns"])
     fig.text(
         0.048, 0.885,
-        "3GPP TS 36.211 s6.10.4 / TS 36.214 · 14.3 KiB DSP, 0 B .bss, 8/8 host tests, P10 bad=0 · "
-        "4/4 Workshop closures 2.9-12.4 ns (0.87-3.72 m), Home closure 26.2 ns (7.85 m) · RX-only, zero PII/IDs",
+        f"Archived v15.0.0 field captures · Workshop triangle residuals {min(workshop_residuals):.1f}–"
+        f"{max(workshop_residuals):.1f} ns · Home triangle residual {home_residual:.1f} ns",
         fontsize=7.9, color=MUTED,
     )
 
