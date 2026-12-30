@@ -4,6 +4,7 @@ set(SDR_BOARD "sensecap-watcher" CACHE STRING "Board: sensecap-watcher or m5stic
 set_property(CACHE SDR_BOARD PROPERTY STRINGS sensecap-watcher m5sticks3)
 set(SDR_APP_PROFILE "suite" CACHE STRING "Profile: suite, ble, or radar")
 set_property(CACHE SDR_APP_PROFILE PROPERTY STRINGS suite ble radar)
+set(SDR_ENABLE_TX OFF CACHE BOOL "Enable opt-in SoftSIM-gated RX/TX variant (NoRange v1.0.0)")
 
 if(NOT SDR_BOARD STREQUAL "sensecap-watcher" AND NOT SDR_BOARD STREQUAL "m5sticks3")
   message(FATAL_ERROR "SDR_BOARD must be sensecap-watcher or m5sticks3 (got '${SDR_BOARD}')")
@@ -17,6 +18,9 @@ set(EXTRA_COMPONENT_DIRS "${CMAKE_CURRENT_LIST_DIR}/components")
 set(SDKCONFIG_DEFAULTS
     "${CMAKE_CURRENT_LIST_DIR}/sdkconfig.defaults"
     "${CMAKE_CURRENT_LIST_DIR}/sdkconfig.${SDR_BOARD}")
+if(SDR_ENABLE_TX)
+  list(APPEND SDKCONFIG_DEFAULTS "${CMAKE_CURRENT_LIST_DIR}/sdkconfig.tx")
+endif()
 
 set(SDKCONFIG "${CMAKE_BINARY_DIR}/sdkconfig")
 include($ENV{IDF_PATH}/tools/cmake/project.cmake)
@@ -45,10 +49,17 @@ foreach(map "${home_dir}=~" "${idf_dir}=/IDF" "${repo}=.")
   endif()
 endforeach()
 
-set(PROJECT_VER "15.0.1")
+if(SDR_ENABLE_TX)
+  idf_build_set_property(COMPILE_DEFINITIONS "SDR_ENABLE_TX=1" APPEND)
+  set(SDR_PROJECT_NAME "${SDR_PROJECT_NAME}-tx")
+endif()
+
+set(PROJECT_VER "16.0.0")
 project(${SDR_PROJECT_NAME})
 
-add_custom_command(TARGET ${CMAKE_PROJECT_NAME}.elf POST_BUILD
-  COMMAND ${CMAKE_COMMAND} -DNM=${CMAKE_NM} -DELF=$<TARGET_FILE:${CMAKE_PROJECT_NAME}.elf>
-          -P ${CMAKE_CURRENT_LIST_DIR}/no_tx.cmake
-  VERBATIM)
+if(NOT SDR_ENABLE_TX)
+  add_custom_command(TARGET ${CMAKE_PROJECT_NAME}.elf POST_BUILD
+    COMMAND ${CMAKE_COMMAND} -DNM=${CMAKE_NM} -DELF=$<TARGET_FILE:${CMAKE_PROJECT_NAME}.elf>
+            -P ${CMAKE_CURRENT_LIST_DIR}/no_tx.cmake
+    VERBATIM)
+endif()

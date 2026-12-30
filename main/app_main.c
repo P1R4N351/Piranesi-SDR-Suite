@@ -503,8 +503,34 @@ static void run_autonomous(uint8_t mode, uint16_t dur_s, uint16_t band, int64_t 
 	esp_restart();
 }
 
+#if defined(SDR_ENABLE_TX) && SDR_ENABLE_TX
+#include <errno.h>
+#include <esp_sdr/esp_sdr_tx.h>
+#include "softsim_gate.h"
+#include "norange.h"
+
+static int sdr_tx_set_gain_gated(const softsim_gate_t *gate, int gain) __attribute__((used));
+static int sdr_tx_set_gain_gated(const softsim_gate_t *gate, int gain)
+{
+    const int rc = softsim_gate_require_tx(gate);
+    if (rc != 0) return rc;
+    return esp_sdr_tx_set_gain(gain);
+}
+
+static void sdr_tx_banner(void)
+{
+    softsim_gate_t gate = {0};
+    const int rc = sdr_tx_set_gain_gated(&gate, 0);
+    printf("[SDR-TX] SoftSIM-gated RX/TX variant enabled (unarmed rc=%d; load 130-hex TLV to arm)\n", rc);
+}
+#endif
+
 void app_main(void)
 {
+#if defined(SDR_ENABLE_TX) && SDR_ENABLE_TX
+    sdr_tx_banner();
+#endif
+
 	const int64_t t_start = esp_timer_get_time();
 	const esp_partition_t *running = NULL;
 	(void)k_dual_ota_canary;

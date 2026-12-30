@@ -1,0 +1,3 @@
+# Opt-in RX/TX build overlay (use with -DSDR_ENABLE_TX=ON).
+# Default builds remain strictly receive-only and enforced by no_tx.cmake.
+CONFIG_SPIRAM_ALLOW_BSS_SEG_EXTERNAL_MEMORY=y

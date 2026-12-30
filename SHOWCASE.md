@@ -1,4 +1,17 @@
-# Piranesi-SDR-Suite v15.0.0 — Community Showcase
+# Piranesi-SDR-Suite v16.0.0 — Community Showcase
+
+## `v16.0.0` — Dual `RX-Only` (Default) + SoftSIM-Gated `RX/TX` Frontier (`NoRange v1.0.0`)
+
+All default builds remain **100% receive-only** (`no_tx.cmake` enforced). `v16.0.0` adds an opt-in **SoftSIM-gated `RX/TX` variant** (`-DSDR_ENABLE_TX=ON`, `components/norange/`, `0 B` static `.data/.bss`, fail-closed `-EACCES` until a valid 130-hex Onomondo/NoModem SoftSIM TLV is loaded into volatile RAM) across **`Piranesi-SDR-Suite`**, **`NoClock v1.1.0`**, **`NoOTDOA v1.1.0`**, **`NoSounder v1.1.0`**, **`NoScatter v1.1.0`**, **`NoTomo v1.1.0`**, **`NoKelvin v1.1.0`**, **`NoDSS v1.1.0`**, **`NoRadar v1.3.0`**, and **`sim2softsim v1.1.0`**.
+
+- **Full technical report & datasets:** [`docs/TX_FRONTIER_REPORT.md`](docs/TX_FRONTIER_REPORT.md), [`data/nomodem_tx_lte_live.json`](data/nomodem_tx_lte_live.json), [`data/nomodem_tx_nr_live.json`](data/nomodem_tx_nr_live.json).
+- **Upstream `jonathanmuller/NoModem` PRs:** [#80](https://github.com/jonathanmuller/NoModem/pull/80) (rebased onto `da95168`, `MERGEABLE`), [#98](https://github.com/jonathanmuller/NoModem/pull/98) (PSRAM `"prach"` fallback), [#99](https://github.com/jonathanmuller/NoModem/pull/99) (`CONFIG_LTE_NAS_APN` + `EIT=1`), [#100](https://github.com/jonathanmuller/NoModem/pull/100) (pre-RACH `cal_known[0]` calibration).
+
+![Live SoftSIM-gated 4G LTE and 5G NR TX benchmarks on bare ESP32-S3](docs/figures/fig16_nomodem_tx_ranging_5gnr_live.png)
+
+---
+
+### Prior Release Highlights (`v15.0.0`, Receive-Only)
 
 **Seventeen complete receive-only physical-layer SDR stacks plus a canary-gated microSD App Vault and lossless RF data recorder — adding `NoOTDOA v1.0.0` for cross-band LTE timing and co-channel SIC, alongside `NoUMTS v1.0.0`, `NoWiFi6 v1.0.0`, `NoNBIoT v1.0.0`, `NoGSM v1.0.0`, `NoBTClassic v1.0.0`, `NoDECT v1.1.0`, `NoPresence v1.0`, `NoAperture` (`NoRadar v1.2.1`), `NoBLE v1.0`, `No802154 v1.0`, `NoChronos v1.1`, NVS-disciplined 5G NR SSB/MIB+SIB1, and an `810 MHz` live RF spectrum analyzer — running on bare ESP32-S3 silicon with zero external radio hardware, in `619.4 KiB` (`634,256 B`).**
 
