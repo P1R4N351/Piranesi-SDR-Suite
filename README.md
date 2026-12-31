@@ -88,6 +88,7 @@ cc -std=c11 -O2 -Wall -Wextra -Werror -o /tmp/test_sd tests/test_sdr_sd_model.c 
 
 ## Standalone Repos & Upstream PRs
 
+- [`P1R4N351/NoEcho`](https://github.com/P1R4N351/NoEcho) (`v1.0.0`) — sub-quantum PRACH Timing-Advance vernier metrology and base-station correlator tomography (`RX-only` default + `SoftSIM`-gated `RX/TX`)
 - [`P1R4N351/NoOTDOA`](https://github.com/P1R4N351/NoOTDOA) (`v1.0.0`)
 - [`P1R4N351/NoUMTS`](https://github.com/P1R4N351/NoUMTS) (`v1.0.0`)
 - [`P1R4N351/NoWiFi6`](https://github.com/P1R4N351/NoWiFi6) (`v1.0.0`)
@@ -105,6 +106,9 @@ cc -std=c11 -O2 -Wall -Wextra -Werror -o /tmp/test_sd tests/test_sdr_sd_model.c 
 - [`P1R4N351/NoSBand`](https://github.com/P1R4N351/NoSBand)
 - [`P1R4N351/NoDSN`](https://github.com/P1R4N351/NoDSN) (`v1.1`)
 - [`jonathanmuller/NoModem#71`](https://github.com/jonathanmuller/NoModem/pull/71) (5G NR SIB1)
+- [`jonathanmuller/NoModem#100`](https://github.com/jonathanmuller/NoModem/pull/100) (20 MHz LTE control calibration before RACH)
+- [`jonathanmuller/NoModem#104`](https://github.com/jonathanmuller/NoModem/pull/104) (LTE PHY DRAM PIE pack table & PSRAM-backed 2 PRB RACH cache)
+- [`jonathanmuller/NoModem#105`](https://github.com/jonathanmuller/NoModem/pull/105) (20 MHz LTE single-slot RAR capture, CSS search, early turbo decode)
 - [`BruceDevices/firmware#3268`](https://github.com/BruceDevices/firmware/pull/3268) (Bruce SDR apps)
 
 ## Known Operational Notes
