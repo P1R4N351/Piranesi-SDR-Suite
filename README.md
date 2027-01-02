@@ -109,6 +109,8 @@ cc -std=c11 -O2 -Wall -Wextra -Werror -o /tmp/test_sd tests/test_sdr_sd_model.c 
 - [`jonathanmuller/NoModem#100`](https://github.com/jonathanmuller/NoModem/pull/100) (20 MHz LTE control calibration before RACH)
 - [`jonathanmuller/NoModem#104`](https://github.com/jonathanmuller/NoModem/pull/104) (LTE PHY DRAM PIE pack table & PSRAM-backed 2 PRB RACH cache)
 - [`jonathanmuller/NoModem#105`](https://github.com/jonathanmuller/NoModem/pull/105) (20 MHz LTE single-slot RAR capture, CSS search, early turbo decode)
+- [`jonathanmuller/NoModem#120`](https://github.com/jonathanmuller/NoModem/pull/120) (cell_scan cell-reselection priorities on command, single-file decoder)
+- [`jonathanmuller/NoModem#122`](https://github.com/jonathanmuller/NoModem/pull/122) (cell_scan 5G SIB1 SearchSpace0 index 8 and 9)
 - [`BruceDevices/firmware#3268`](https://github.com/BruceDevices/firmware/pull/3268) (Bruce SDR apps)
 
 ## Known Operational Notes
